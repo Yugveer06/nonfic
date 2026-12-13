@@ -1,0 +1,7 @@
+[toolchain]
+# One Rust version for local checks and CI, so a new stable release cannot
+# break CI on its own. Bump it deliberately. The supported minimum is
+# rust-version in Cargo.toml.
+channel = "1.100.0"
+components = ["clippy", "rustfmt"]
+targets = ["wasm32-unknown-unknown"]

@@ -1,0 +1,30 @@
+name: Bug report
+description: Wrong indices, a dropped event, a crash or a violated guarantee
+labels: [bug]
+body:
+  - type: textarea
+    id: input
+    attributes:
+      label: Smallest input that shows the problem
+      description: x values, series values, interpolation, options and point budget. Code or JSON is fine.
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Indices or error you got
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected and why
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: nonfic version and whether you use the Rust crate or the npm package
+    validations:
+      required: true

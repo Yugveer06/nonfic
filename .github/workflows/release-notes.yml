@@ -1,0 +1,29 @@
+name: Release notes
+
+# PRs are squash-merged with their description as the commit message, so these
+# notes stay in git history, where scripts/bump-version.sh collects them.
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  release-notes:
+    # Dependabot PRs carry no notes. A skipped job still satisfies the required check.
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The body is untrusted input: pass it through env, never inline it in run.
+      - env:
+          BODY: ${{ github.event.pull_request.body }}
+        run: printf '%s\n' "$BODY" | bash scripts/check-release-notes.sh

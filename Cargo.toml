@@ -1,0 +1,11 @@
+[workspace]
+members = ["crates/*"]
+resolver = "3"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+# Lowest supported Rust. scripts/check.sh reads this and builds the library with it.
+rust-version = "1.85"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/Yugveer06/nonfic"

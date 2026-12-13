@@ -1,0 +1,51 @@
+# Contributing
+
+nonfic is small and correctness-first. A change that keeps every documented guarantee and comes with tests is easy to merge.
+
+For anything bigger than a bug fix, open an issue first so we agree on the behavior before you write code.
+
+## Development
+
+Install Rust with [rustup](https://rustup.rs). `rust-toolchain.toml` selects the version for you.
+
+Run the checks before you push:
+
+```sh
+bash scripts/check.sh
+```
+
+CI runs the same script: formatting, Clippy, tests, docs, a `wasm32-unknown-unknown` build and a build with the minimum supported Rust version (`rust-version` in `Cargo.toml`). On Windows, run it from Git Bash.
+
+## Pull requests
+
+- Branch from `main` and keep one change per PR.
+- Title the PR `area: Summary`, for example `sampler: Keep both sides of a step change`. Don't use prefixes like `feat:` or `fix:`.
+- End the description with release notes, which a check requires:
+
+  ```text
+  Release Notes:
+
+  - Fixed overflow mode counting a protected point twice.
+  ```
+
+  Write one bullet per user-visible change, starting with Added, Fixed, Improved or Changed. Use `- N/A` when users won't notice the change. Start the bullet with `Breaking:` for an incompatible API change or a weaker guarantee, or with `Output:` when the fill points change. These prefixes set the minimum version bump of the next release.
+- PRs are squash-merged with the description as the commit message, so the release notes stay in history and the changelog is drafted from them. Commits inside your branch can be anything.
+- Add tests. A bug fix needs a test that fails without the fix.
+- Don't edit `CHANGELOG.md` or version numbers. The maintainer does that when releasing.
+
+## Output changes
+
+Which row indices nonfic selects is part of its contract. If your change alters the selected indices for any existing test or fixture, update the expected output in the same PR and say why in a release note:
+
+- If the change restores a documented guarantee, such as keeping a protected event the old code dropped, write a `Fixed …` note that names the guarantee. It can ship in a patch release.
+- If it changes which fill points are chosen, start the note with `Output:`. The [versioning policy](README.md#versioning) keeps these changes out of patch releases.
+
+## Design rules
+
+- The core crate has no runtime dependencies and no `unsafe` code.
+- Public enums and option, result and statistics structs are `#[non_exhaustive]`, so adding a variant or field is not a breaking change.
+- Results must be identical on every platform, including Wasm. Don't iterate hash maps for output, and stick to basic IEEE operations (`+ - * /`, comparisons, `sqrt`) in anything that decides selection.
+
+## License
+
+Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion in the work by you, as defined in the Apache-2.0 license, shall be dual licensed under MIT OR Apache-2.0, without any additional terms or conditions.

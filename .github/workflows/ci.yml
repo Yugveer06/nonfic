@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  # No path filters on pull requests: `check` is a required status check, and a
+  # filtered-out run would leave docs-only PRs waiting for it forever.
+  pull_request:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "research/**"]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Installs the toolchain, components and targets from rust-toolchain.toml.
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          # PR caches are only visible to that PR; save from main so every PR can restore.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: bash scripts/check.sh

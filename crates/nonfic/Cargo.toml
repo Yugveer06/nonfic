@@ -1,0 +1,12 @@
+[package]
+name = "nonfic"
+description = "Downsample synchronized time series for charts while preserving the relationships you specify."
+keywords = ["downsampling", "time-series", "charts", "decimation", "lttb"]
+categories = ["algorithms", "visualization"]
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
