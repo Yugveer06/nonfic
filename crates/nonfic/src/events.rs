@@ -1,0 +1,64 @@
+use crate::Interpolation;
+
+#[derive(Clone, Debug)]
+pub(crate) struct Series<'a> {
+    pub(crate) values: &'a [f64],
+    pub(crate) interpolation: Interpolation,
+}
+
+impl Series<'_> {
+    fn value_before(&self, row: usize) -> f64 {
+        match self.interpolation {
+            Interpolation::Linear => self.values[row],
+            Interpolation::StepAfter => self.values[row - 1],
+        }
+    }
+}
+
+fn is_above(upper: &Series, lower: &Series, row: usize) -> bool {
+    upper.values[row] > lower.values[row]
+}
+
+fn is_above_before(upper: &Series, lower: &Series, row: usize) -> bool {
+    upper.value_before(row) > lower.value_before(row)
+}
+
+pub(crate) fn change_indices(values: &[f64]) -> Vec<usize> {
+    let mut indices = Vec::new();
+    for row in 1..values.len() {
+        if values[row - 1] != values[row] {
+            indices.extend([row - 1, row]);
+        }
+    }
+    indices
+}
+
+// Crossings visible only between rows need a step, whose rows are always kept.
+pub(crate) fn crossing_indices(upper: &Series, lower: &Series) -> Vec<usize> {
+    let mut indices = Vec::new();
+    for row in 1..upper.values.len() {
+        if is_above(upper, lower, row - 1) != is_above(upper, lower, row) {
+            indices.extend([row - 1, row]);
+        }
+    }
+    indices
+}
+
+pub(crate) fn peak_indices(upper: &Series, lower: &Series) -> Vec<usize> {
+    let mut highest: Option<(usize, f64)> = None;
+    let mut peaks = Vec::new();
+    for row in 0..upper.values.len() {
+        let above = is_above(upper, lower, row);
+        let continues = above && row > 0 && is_above_before(upper, lower, row);
+        if !continues {
+            peaks.extend(highest.take().map(|(peak, _)| peak));
+        }
+
+        let gap = upper.values[row] - lower.values[row];
+        if above && highest.is_none_or(|(_, height)| gap > height) {
+            highest = Some((row, gap));
+        }
+    }
+    peaks.extend(highest.map(|(peak, _)| peak));
+    peaks
+}
