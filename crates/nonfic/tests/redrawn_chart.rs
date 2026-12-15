@@ -1,0 +1,129 @@
+use nonfic::{
+    Dataset,
+    Interpolation::{self, Linear, StepAfter},
+    SampleOptions,
+};
+
+const ROWS: usize = 5;
+// Divisible by every possible row distance, so interpolation is exact.
+const SCALE: f64 = 12.0;
+
+struct Line {
+    values: [f64; ROWS],
+    interpolation: Interpolation,
+}
+
+impl Line {
+    fn drawn_at(&self, row: usize, kept: &[usize]) -> f64 {
+        if kept.contains(&row) {
+            self.values[row]
+        } else {
+            self.drawn_before(row, kept)
+        }
+    }
+
+    fn drawn_before(&self, row: usize, kept: &[usize]) -> f64 {
+        let next = kept.partition_point(|&kept_row| kept_row < row);
+        let (start, end) = (kept[next - 1], kept[next]);
+        if self.interpolation == StepAfter {
+            return self.values[start];
+        }
+        let rise = self.values[end] - self.values[start];
+        self.values[start] + rise * (row - start) as f64 / (end - start) as f64
+    }
+}
+
+#[derive(Debug, PartialEq)]
+struct Stretch {
+    start: f64,
+    end: f64,
+    largest_gap: f64,
+}
+
+fn stretches_above(upper: &Line, lower: &Line, kept: &[usize]) -> Vec<Stretch> {
+    let mut stretches = Vec::new();
+    let mut current: Option<Stretch> = None;
+    let mut visit = |position: f64, gap: f64| {
+        if gap > 0.0 {
+            let stretch = current.get_or_insert(Stretch {
+                start: position,
+                end: position,
+                largest_gap: gap,
+            });
+            stretch.end = position;
+            stretch.largest_gap = stretch.largest_gap.max(gap);
+        } else if let Some(stretch) = current.take() {
+            stretches.push(Stretch {
+                end: position,
+                ..stretch
+            });
+        }
+    };
+
+    let mut previous_gap = None;
+    for row in 0..ROWS {
+        let gap = upper.drawn_at(row, kept) - lower.drawn_at(row, kept);
+        if let Some(previous_gap) = previous_gap {
+            let gap_before = upper.drawn_before(row, kept) - lower.drawn_before(row, kept);
+            let crosses = (previous_gap > 0.0) != (gap_before > 0.0);
+            let position = if crosses {
+                (row - 1) as f64 + previous_gap / (previous_gap - gap_before)
+            } else {
+                row as f64
+            };
+            visit(position, gap_before);
+        }
+        visit(row as f64, gap);
+        previous_gap = Some(gap);
+    }
+    stretches.extend(current);
+    stretches
+}
+
+#[test]
+fn every_stretch_above_is_redrawn_exactly() {
+    let x: [f64; ROWS] = std::array::from_fn(|row| row as f64);
+    let all_rows: [usize; ROWS] = std::array::from_fn(|row| row);
+    let mut reduced = 0;
+    let mut changed_by_endpoints_alone = 0;
+
+    for case in 0..3_usize.pow(2 * ROWS as u32) {
+        let value = |place: usize| (case / 3_usize.pow(place as u32) % 3) as f64 * SCALE;
+        for (upper_interpolation, lower_interpolation) in [
+            (Linear, Linear),
+            (Linear, StepAfter),
+            (StepAfter, Linear),
+            (StepAfter, StepAfter),
+        ] {
+            let upper = Line {
+                values: std::array::from_fn(value),
+                interpolation: upper_interpolation,
+            };
+            let lower = Line {
+                values: std::array::from_fn(|row| value(ROWS + row)),
+                interpolation: lower_interpolation,
+            };
+
+            let mut data = Dataset::new(&x).unwrap();
+            let upper_id = data.add_series(&upper.values, upper.interpolation).unwrap();
+            let lower_id = data.add_series(&lower.values, lower.interpolation).unwrap();
+            let options = SampleOptions::new().preserve_above(upper_id, lower_id);
+            let kept = data.sample(&options).unwrap().indices;
+
+            let original = stretches_above(&upper, &lower, &all_rows);
+            assert_eq!(
+                stretches_above(&upper, &lower, &kept),
+                original,
+                "upper {:?} {upper_interpolation:?}, lower {:?} {lower_interpolation:?}, kept {kept:?}",
+                upper.values,
+                lower.values,
+            );
+            reduced += usize::from(kept.len() < ROWS);
+            changed_by_endpoints_alone +=
+                usize::from(stretches_above(&upper, &lower, &[0, ROWS - 1]) != original);
+        }
+    }
+
+    assert!(reduced > 0);
+    assert!(changed_by_endpoints_alone > 0);
+}
