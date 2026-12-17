@@ -1,5 +1,3 @@
-use std::ops::Range;
-
 use crate::events::Series;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -29,9 +27,14 @@ pub(crate) fn fill_indices(
             if remaining == 0 {
                 break;
             }
-            let minimum = extreme_row(&states, start..end, |a, b| values[a] < values[b]);
-            let maximum = extreme_row(&states, start..end, |a, b| values[a] > values[b]);
-            for row in [minimum, maximum] {
+            let present = |row: &usize| !values[*row].is_nan();
+            let minimum = extreme_row(&states, (start..end).filter(present), |a, b| {
+                values[a] < values[b]
+            });
+            let maximum = extreme_row(&states, (start..end).filter(present), |a, b| {
+                values[a] > values[b]
+            });
+            for row in [minimum, maximum].into_iter().flatten() {
                 if remaining > 0 && states[row] == RowState::Unkept {
                     states[row] = RowState::Fill;
                     remaining -= 1;
@@ -64,15 +67,19 @@ fn same_bucket(x: &[f64], bucket_count: usize) -> impl Fn(&f64, &f64) -> bool {
 
 fn extreme_row(
     states: &[RowState],
-    rows: Range<usize>,
+    rows: impl Iterator<Item = usize>,
     beats: impl Fn(usize, usize) -> bool,
-) -> usize {
+) -> Option<usize> {
     let is_protected = |row: usize| states[row] == RowState::Protected;
-    let mut best = rows.start;
+    let mut best: Option<usize> = None;
     for row in rows {
-        let wins_tie = is_protected(row) && !is_protected(best) && !beats(best, row);
-        if beats(row, best) || wins_tie {
-            best = row;
+        let Some(current) = best else {
+            best = Some(row);
+            continue;
+        };
+        let wins_tie = is_protected(row) && !is_protected(current) && !beats(current, row);
+        if beats(row, current) || wins_tie {
+            best = Some(row);
         }
     }
     best

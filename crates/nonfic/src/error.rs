@@ -23,8 +23,8 @@ pub enum Error {
         /// The number of values in the series.
         actual: usize,
     },
-    /// A series value is NaN or infinite.
-    NonFiniteValue {
+    /// A series value is infinite. NaN marks a missing value and is accepted.
+    InfiniteValue {
         /// The first offending row.
         row: usize,
     },
@@ -55,8 +55,8 @@ impl fmt::Display for Error {
             Self::LengthMismatch { expected, actual } => {
                 write!(f, "expected {expected} values in the series, got {actual}")
             }
-            Self::NonFiniteValue { row } => {
-                write!(f, "the series value is not finite at row {row}")
+            Self::InfiniteValue { row } => {
+                write!(f, "the series value is infinite at row {row}")
             }
             Self::UnknownSeries => write!(f, "the series does not belong to this dataset"),
             Self::RowOutOfRange { row } => write!(f, "row {row} is outside the dataset"),

@@ -23,10 +23,32 @@ fn is_above_before(upper: &Series, lower: &Series, row: usize) -> bool {
     upper.value_before(row) > lower.value_before(row)
 }
 
+fn is_present(upper: &Series, lower: &Series, row: usize) -> bool {
+    !upper.values[row].is_nan() && !lower.values[row].is_nan()
+}
+
+pub(crate) fn gap_indices(values: &[f64]) -> Vec<usize> {
+    let mut indices = Vec::new();
+    for row in 0..values.len() {
+        if !values[row].is_nan() {
+            continue;
+        }
+        if row == 0 || !values[row - 1].is_nan() {
+            indices.extend(row.checked_sub(1));
+            indices.push(row);
+        }
+        if values.get(row + 1).is_some_and(|next| !next.is_nan()) {
+            indices.push(row + 1);
+        }
+    }
+    indices
+}
+
 pub(crate) fn change_indices(values: &[f64]) -> Vec<usize> {
     let mut indices = Vec::new();
     for row in 1..values.len() {
-        if values[row - 1] != values[row] {
+        let (before, after) = (values[row - 1], values[row]);
+        if !before.is_nan() && !after.is_nan() && before != after {
             indices.extend([row - 1, row]);
         }
     }
@@ -37,7 +59,8 @@ pub(crate) fn change_indices(values: &[f64]) -> Vec<usize> {
 pub(crate) fn crossing_indices(upper: &Series, lower: &Series) -> Vec<usize> {
     let mut indices = Vec::new();
     for row in 1..upper.values.len() {
-        if is_above(upper, lower, row - 1) != is_above(upper, lower, row) {
+        let drawn = is_present(upper, lower, row - 1) && is_present(upper, lower, row);
+        if drawn && is_above(upper, lower, row - 1) != is_above(upper, lower, row) {
             indices.extend([row - 1, row]);
         }
     }

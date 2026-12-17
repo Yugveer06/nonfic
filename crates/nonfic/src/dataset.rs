@@ -1,4 +1,4 @@
-use crate::events::{Series, change_indices, crossing_indices, peak_indices};
+use crate::events::{Series, change_indices, crossing_indices, gap_indices, peak_indices};
 use crate::fill::fill_indices;
 use crate::{Error, Interpolation};
 
@@ -64,7 +64,12 @@ impl<'a> Dataset<'a> {
         })
     }
 
-    /// Adds a series with one finite value per row.
+    /// Adds a series with one value per row.
+    ///
+    /// NaN marks a missing value. Lines are broken at missing values, so the
+    /// guarantees only hold for a chart that breaks lines there instead of
+    /// connecting across them. A segment with a missing end is not drawn and
+    /// never counts as a crossing. Infinite values are rejected.
     pub fn add_series(
         &mut self,
         values: &'a [f64],
@@ -77,8 +82,8 @@ impl<'a> Dataset<'a> {
                 actual: values.len(),
             });
         }
-        if let Some(row) = values.iter().position(|value| !value.is_finite()) {
-            return Err(Error::NonFiniteValue { row });
+        if let Some(row) = values.iter().position(|value| value.is_infinite()) {
+            return Err(Error::InfiniteValue { row });
         }
 
         let id = SeriesId(self.series.len());
@@ -91,7 +96,9 @@ impl<'a> Dataset<'a> {
 
     /// Selects one set of rows to draw for every series.
     ///
-    /// The first and last row are always kept. Both rows around every change
+    /// The first and last row are always kept. For every run of missing values
+    /// in any series, so are the last row before it, its first row and the
+    /// first row after it. Both rows around every change
     /// in a [`StepAfter`](Interpolation::StepAfter) series are kept when the
     /// series is passed to [`SampleOptions::preserve_changes`] or used by
     /// [`SampleOptions::preserve_above`]. Rows passed to
@@ -125,6 +132,9 @@ impl<'a> Dataset<'a> {
     fn protected_indices(&self, options: &SampleOptions) -> Result<Vec<usize>, Error> {
         let rows = self.x.len();
         let mut indices = vec![0, rows - 1];
+        for series in &self.series {
+            indices.extend(gap_indices(series.values));
+        }
         for &series in &options.changes {
             self.protect_changes(&mut indices, self.series(series)?);
         }
