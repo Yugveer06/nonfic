@@ -28,7 +28,7 @@ mod dataset;
 mod error;
 mod events;
 
-pub use dataset::{Dataset, SampleOptions, Selection, SeriesId};
+pub use dataset::{Dataset, Overflow, SampleOptions, Selection, SeriesId};
 pub use error::Error;
 
 /// How the chart draws a series between two neighboring rows.

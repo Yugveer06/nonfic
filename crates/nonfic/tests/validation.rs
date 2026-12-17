@@ -59,4 +59,23 @@ fn rejects_a_series_the_dataset_does_not_have() {
             Err(Error::UnknownSeries)
         );
     }
+    assert_eq!(
+        data.sample(&SampleOptions::new().preserve_changes(second)),
+        Err(Error::UnknownSeries)
+    );
+}
+
+#[test]
+fn rejects_preserved_rows_outside_the_dataset() {
+    let mut data = Dataset::new(&[0.0, 1.0, 2.0]).unwrap();
+    data.add_series(&[1.0; 3], Linear).unwrap();
+
+    for row in [3, usize::MAX] {
+        let options = SampleOptions::new().preserve_rows(&[0, row]);
+        assert_eq!(data.sample(&options), Err(Error::RowOutOfRange { row }));
+        assert_eq!(
+            data.sample(&options.max_points(3)),
+            Err(Error::RowOutOfRange { row })
+        );
+    }
 }

@@ -17,6 +17,21 @@ pub struct SeriesId(usize);
 #[derive(Clone, Debug, Default)]
 pub struct SampleOptions {
     above: Vec<(SeriesId, SeriesId)>,
+    changes: Vec<SeriesId>,
+    rows: Vec<usize>,
+    max_points: Option<usize>,
+    overflow: Overflow,
+}
+
+/// What to do when the protected rows do not fit in the point budget.
+#[non_exhaustive]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum Overflow {
+    /// Fail with [`Error::BudgetTooSmall`].
+    #[default]
+    Error,
+    /// Keep every protected row and set [`Selection::budget_exceeded`].
+    Expand,
 }
 
 /// The rows chosen by [`Dataset::sample`].
@@ -25,6 +40,8 @@ pub struct SampleOptions {
 pub struct Selection {
     /// Original row indices, sorted and without duplicates.
     pub indices: Vec<usize>,
+    /// Whether there are more indices than the point budget allows.
+    pub budget_exceeded: bool,
 }
 
 impl<'a> Dataset<'a> {
@@ -72,24 +89,61 @@ impl<'a> Dataset<'a> {
 
     /// Selects one set of rows to draw for every series.
     ///
-    /// The first and last row are always kept, and so are both rows around
-    /// every change in a [`StepAfter`](Interpolation::StepAfter) series.
+    /// The first and last row are always kept. Both rows around every change
+    /// in a [`StepAfter`](Interpolation::StepAfter) series are kept when the
+    /// series is passed to [`SampleOptions::preserve_changes`] or used by
+    /// [`SampleOptions::preserve_above`]. Rows passed to
+    /// [`SampleOptions::preserve_rows`] are always kept.
     pub fn sample(&self, options: &SampleOptions) -> Result<Selection, Error> {
+        let protected = self.protected_indices(options)?;
+        let max_points = options.max_points.unwrap_or(protected.len());
+        let budget_exceeded = protected.len() > max_points;
+        if budget_exceeded && options.overflow == Overflow::Error {
+            return Err(Error::BudgetTooSmall {
+                required: protected.len(),
+                max_points,
+            });
+        }
+
+        let indices = if self.rows <= max_points {
+            (0..self.rows).collect()
+        } else {
+            protected
+        };
+        Ok(Selection {
+            indices,
+            budget_exceeded,
+        })
+    }
+
+    fn protected_indices(&self, options: &SampleOptions) -> Result<Vec<usize>, Error> {
         let mut indices = vec![0, self.rows - 1];
-        for series in &self.series {
-            if series.interpolation == Interpolation::StepAfter {
-                indices.extend(change_indices(series.values));
+        for &series in &options.changes {
+            self.protect_changes(&mut indices, self.series(series)?);
+        }
+        for &row in &options.rows {
+            if row >= self.rows {
+                return Err(Error::RowOutOfRange { row });
             }
+            indices.push(row);
         }
         for &(upper, lower) in &options.above {
             let (upper, lower) = (self.series(upper)?, self.series(lower)?);
+            self.protect_changes(&mut indices, upper);
+            self.protect_changes(&mut indices, lower);
             indices.extend(crossing_indices(upper, lower));
             indices.extend(peak_indices(upper, lower));
         }
         indices.sort_unstable();
         indices.dedup();
 
-        Ok(Selection { indices })
+        Ok(indices)
+    }
+
+    fn protect_changes(&self, indices: &mut Vec<usize>, series: &Series<'a>) {
+        if series.interpolation == Interpolation::StepAfter {
+            indices.extend(change_indices(series.values));
+        }
     }
 
     fn series(&self, id: SeriesId) -> Result<&Series<'a>, Error> {
@@ -110,6 +164,34 @@ impl SampleOptions {
     /// for the largest gap keep the earliest row.
     pub fn preserve_above(mut self, upper: SeriesId, lower: SeriesId) -> Self {
         self.above.push((upper, lower));
+        self
+    }
+
+    /// Preserves both rows around every change in a
+    /// [`StepAfter`](Interpolation::StepAfter) series.
+    ///
+    /// Linear series are continuous, so this adds nothing for them.
+    pub fn preserve_changes(mut self, series: SeriesId) -> Self {
+        self.changes.push(series);
+        self
+    }
+
+    /// Always keeps the given original row indices.
+    pub fn preserve_rows(mut self, rows: &[usize]) -> Self {
+        self.rows.extend_from_slice(rows);
+        self
+    }
+
+    /// Sets the point budget. A dataset that fits is kept whole; otherwise only
+    /// protected rows are kept, even if there is room for more.
+    pub fn max_points(mut self, max_points: usize) -> Self {
+        self.max_points = Some(max_points);
+        self
+    }
+
+    /// Sets what happens when the protected rows do not fit in the budget.
+    pub fn overflow(mut self, overflow: Overflow) -> Self {
+        self.overflow = overflow;
         self
     }
 }
