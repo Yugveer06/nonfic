@@ -36,13 +36,19 @@ fn rejects_invalid_series() {
         );
     }
     assert_eq!(
-        error(&[1.0, f64::NAN, f64::NAN]),
-        Error::NonFiniteValue { row: 1 }
+        error(&[1.0, f64::INFINITY, f64::NAN]),
+        Error::InfiniteValue { row: 1 }
     );
     assert_eq!(
         error(&[1.0, 1.0, f64::NEG_INFINITY]),
-        Error::NonFiniteValue { row: 2 }
+        Error::InfiniteValue { row: 2 }
     );
+}
+
+#[test]
+fn accepts_missing_values() {
+    let mut data = Dataset::new(&[0.0, 1.0, 2.0]).unwrap();
+    assert!(data.add_series(&[f64::NAN; 3], Linear).is_ok());
 }
 
 #[test]
