@@ -13,6 +13,14 @@ pub struct Dataset<'a> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct SeriesId(usize);
 
+#[derive(Clone, Copy)]
+pub(crate) struct Window {
+    pub(crate) lo: usize,
+    pub(crate) hi: usize,
+    pub(crate) first_in: usize,
+    pub(crate) after_in: usize,
+}
+
 /// What [`Dataset::sample`] must preserve.
 #[non_exhaustive]
 #[derive(Clone, Debug, Default)]
@@ -20,6 +28,7 @@ pub struct SampleOptions {
     above: Vec<(SeriesId, SeriesId)>,
     changes: Vec<SeriesId>,
     rows: Vec<usize>,
+    x_range: Option<(f64, f64)>,
     max_points: Option<usize>,
     overflow: Overflow,
 }
@@ -96,16 +105,28 @@ impl<'a> Dataset<'a> {
 
     /// Selects one set of rows to draw for every series.
     ///
-    /// The first and last row are always kept. For every run of missing values
-    /// in any series, so are the last row before it, its first row and the
-    /// first row after it. Both rows around every change
-    /// in a [`StepAfter`](Interpolation::StepAfter) series are kept when the
+    /// Only rows in the active range are selected. That is the whole dataset,
+    /// or with [`SampleOptions::x_range`] the rows inside `[start, end]` plus
+    /// the neighbor outside each edge that a segment crosses.
+    ///
+    /// The first and last row of the active range are always kept. For every
+    /// run of missing values in any series, so are the last row before it, its
+    /// first row and the first row after it. Both rows around every change in
+    /// a [`StepAfter`](Interpolation::StepAfter) series are kept when the
     /// series is passed to [`SampleOptions::preserve_changes`] or used by
     /// [`SampleOptions::preserve_above`]. Rows passed to
-    /// [`SampleOptions::preserve_rows`] are always kept.
-    /// [`SampleOptions::max_points`] describes how spare budget is used.
+    /// [`SampleOptions::preserve_rows`] are kept when they are in the active
+    /// range. [`SampleOptions::max_points`] describes how spare budget is used.
     pub fn sample(&self, options: &SampleOptions) -> Result<Selection, Error> {
-        let protected = self.protected_indices(options)?;
+        self.validate_options(options)?;
+        let Some(window) = self.window(options.x_range) else {
+            return Ok(Selection {
+                indices: Vec::new(),
+                budget_exceeded: false,
+            });
+        };
+
+        let protected = self.protected_indices(options, window);
         let max_points = options.max_points.unwrap_or(protected.len());
         let budget_exceeded = protected.len() > max_points;
         if budget_exceeded && options.overflow == Overflow::Error {
@@ -115,13 +136,13 @@ impl<'a> Dataset<'a> {
             });
         }
 
-        let rows = self.x.len();
-        let indices = if rows <= max_points {
-            (0..rows).collect()
+        let active_rows = window.hi - window.lo + 1;
+        let indices = if active_rows <= max_points {
+            (window.lo..=window.hi).collect()
         } else if protected.len() >= max_points || self.series.is_empty() {
             protected
         } else {
-            fill_indices(self.x, &self.series, &protected, max_points)
+            fill_indices(self.x, &self.series, window, &protected, max_points)
         };
         Ok(Selection {
             indices,
@@ -129,32 +150,95 @@ impl<'a> Dataset<'a> {
         })
     }
 
-    fn protected_indices(&self, options: &SampleOptions) -> Result<Vec<usize>, Error> {
-        let rows = self.x.len();
-        let mut indices = vec![0, rows - 1];
-        for series in &self.series {
-            indices.extend(gap_indices(series.values));
+    fn validate_options(&self, options: &SampleOptions) -> Result<(), Error> {
+        if let Some((start, end)) = options.x_range {
+            if !start.is_finite() || !end.is_finite() || start > end {
+                return Err(Error::InvalidRange);
+            }
         }
         for &series in &options.changes {
-            self.protect_changes(&mut indices, self.series(series)?);
+            self.series(series)?;
         }
+        let rows = self.x.len();
         for &row in &options.rows {
             if row >= rows {
                 return Err(Error::RowOutOfRange { row });
             }
-            indices.push(row);
         }
         for &(upper, lower) in &options.above {
-            let (upper, lower) = (self.series(upper)?, self.series(lower)?);
-            self.protect_changes(&mut indices, upper);
-            self.protect_changes(&mut indices, lower);
-            indices.extend(crossing_indices(upper, lower));
-            indices.extend(peak_indices(upper, lower));
+            self.series(upper)?;
+            self.series(lower)?;
         }
+        Ok(())
+    }
+
+    fn window(&self, x_range: Option<(f64, f64)>) -> Option<Window> {
+        let rows = self.x.len();
+        let Some((start, end)) = x_range else {
+            return Some(Window {
+                lo: 0,
+                hi: rows - 1,
+                first_in: 0,
+                after_in: rows,
+            });
+        };
+        if end < self.x[0] || start > self.x[rows - 1] {
+            return None;
+        }
+
+        let first_in = self.x.partition_point(|&value| value < start);
+        let lo = if first_in > 0 && self.x[first_in] > start {
+            first_in - 1
+        } else {
+            first_in
+        };
+
+        let after_in = self.x.partition_point(|&value| value <= end);
+        let hi = if after_in < rows && self.x[after_in - 1] < end {
+            after_in
+        } else {
+            after_in - 1
+        };
+
+        Some(Window {
+            lo,
+            hi,
+            first_in,
+            after_in,
+        })
+    }
+
+    fn protected_indices(&self, options: &SampleOptions, window: Window) -> Vec<usize> {
+        let inside = window.first_in..window.after_in;
+        let mut events = Vec::new();
+        for series in &self.series {
+            events.extend(gap_indices(&series.values[inside.clone()]));
+        }
+        for &id in &options.changes {
+            self.protect_changes(&mut events, &self.series[id.0].slice(inside.clone()));
+        }
+        for &(upper, lower) in &options.above {
+            let upper = self.series[upper.0].slice(inside.clone());
+            let lower = self.series[lower.0].slice(inside.clone());
+            self.protect_changes(&mut events, &upper);
+            self.protect_changes(&mut events, &lower);
+            events.extend(crossing_indices(&upper, &lower));
+            events.extend(peak_indices(&upper, &lower));
+        }
+
+        let mut indices = vec![window.lo, window.first_in, window.after_in - 1, window.hi];
+        indices.extend(events.into_iter().map(|row| row + window.first_in));
+        indices.extend(
+            options
+                .rows
+                .iter()
+                .copied()
+                .filter(|row| (window.lo..=window.hi).contains(row)),
+        );
         indices.sort_unstable();
         indices.dedup();
 
-        Ok(indices)
+        indices
     }
 
     fn protect_changes(&self, indices: &mut Vec<usize>, series: &Series<'a>) {
@@ -193,18 +277,35 @@ impl SampleOptions {
         self
     }
 
-    /// Always keeps the given original row indices.
+    /// Always keeps the given original row indices when they lie in the
+    /// active range.
     pub fn preserve_rows(mut self, rows: &[usize]) -> Self {
         self.rows.extend_from_slice(rows);
         self
     }
 
+    /// Restricts sampling to the x interval `[start, end]`.
+    ///
+    /// When a segment crosses `start` or `end`, both of its endpoints are kept
+    /// so the rendered lines and steps across the edge stay exact. Those
+    /// boundary rows are in the active range, so they appear in
+    /// [`Selection::indices`] and count toward [`SampleOptions::max_points`],
+    /// while spare fill stays inside `[start, end]`.
+    ///
+    /// Returns an empty [`Selection`] if `[start, end]` does not overlap the
+    /// dataset's x range. Fails with [`Error::InvalidRange`] if `start` or
+    /// `end` is not finite, or if `start > end`.
+    pub fn x_range(mut self, start: f64, end: f64) -> Self {
+        self.x_range = Some((start, end));
+        self
+    }
+
     /// Sets the point budget, an upper limit that may not be used in full.
     ///
-    /// A dataset that fits is kept whole. Otherwise, the budget left after the
-    /// protected rows goes to the minimum and maximum of every series in
-    /// equal-width x buckets. When there isn't room for one bucket, series take
-    /// their minimum, then maximum, in the order they were added.
+    /// An active range that fits is kept whole. Otherwise, the budget left
+    /// after the protected rows goes to the minimum and maximum of every series
+    /// in equal-width x buckets. When there isn't room for one bucket, series
+    /// take their minimum, then maximum, in the order they were added.
     ///
     /// Ties keep a protected row if there is one, otherwise the earliest row.
     pub fn max_points(mut self, max_points: usize) -> Self {

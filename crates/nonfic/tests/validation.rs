@@ -85,3 +85,44 @@ fn rejects_preserved_rows_outside_the_dataset() {
         );
     }
 }
+
+#[test]
+fn rejects_invalid_x_ranges() {
+    let mut data = Dataset::new(&[0.0, 1.0, 2.0]).unwrap();
+    data.add_series(&[1.0; 3], Linear).unwrap();
+
+    for (start, end) in [
+        (2.0, 1.0),
+        (f64::NAN, 1.0),
+        (0.0, f64::NAN),
+        (f64::NEG_INFINITY, 1.0),
+        (0.0, f64::INFINITY),
+    ] {
+        let options = SampleOptions::new().x_range(start, end);
+        assert_eq!(data.sample(&options), Err(Error::InvalidRange));
+        assert_eq!(
+            data.sample(&options.max_points(10)),
+            Err(Error::InvalidRange)
+        );
+    }
+}
+
+#[test]
+fn validates_series_and_rows_even_for_a_disjoint_x_range() {
+    let mut other = Dataset::new(&[0.0]).unwrap();
+    let unknown = other.add_series(&[1.0], Linear).unwrap();
+
+    let data = Dataset::new(&[0.0, 1.0, 2.0]).unwrap();
+    assert_eq!(
+        data.sample(
+            &SampleOptions::new()
+                .preserve_changes(unknown)
+                .x_range(5.0, 6.0)
+        ),
+        Err(Error::UnknownSeries)
+    );
+    assert_eq!(
+        data.sample(&SampleOptions::new().preserve_rows(&[3]).x_range(5.0, 6.0)),
+        Err(Error::RowOutOfRange { row: 3 })
+    );
+}
