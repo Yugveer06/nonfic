@@ -1,0 +1,79 @@
+use std::ops::Range;
+
+use crate::events::Series;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum RowState {
+    Unkept,
+    Protected,
+    Fill,
+}
+
+pub(crate) fn fill_indices(
+    x: &[f64],
+    series: &[Series<'_>],
+    protected: &[usize],
+    max_points: usize,
+) -> Vec<usize> {
+    let mut states = vec![RowState::Unkept; x.len()];
+    for &row in protected {
+        states[row] = RowState::Protected;
+    }
+
+    let mut remaining = max_points - protected.len();
+    let bucket_count = (remaining / (2 * series.len())).max(1);
+    let mut start = 0;
+    for bucket in x.chunk_by(same_bucket(x, bucket_count)) {
+        let end = start + bucket.len();
+        for Series { values, .. } in series {
+            if remaining == 0 {
+                break;
+            }
+            let minimum = extreme_row(&states, start..end, |a, b| values[a] < values[b]);
+            let maximum = extreme_row(&states, start..end, |a, b| values[a] > values[b]);
+            for row in [minimum, maximum] {
+                if remaining > 0 && states[row] == RowState::Unkept {
+                    states[row] = RowState::Fill;
+                    remaining -= 1;
+                }
+            }
+        }
+        start = end;
+    }
+
+    (0..x.len())
+        .filter(|&row| states[row] != RowState::Unkept)
+        .collect()
+}
+
+fn same_bucket(x: &[f64], bucket_count: usize) -> impl Fn(&f64, &f64) -> bool {
+    let (first, last) = (x[0], x[x.len() - 1]);
+    let count = bucket_count as f64;
+    // Multiplying before dividing keeps rows on a bucket boundary in the right
+    // bucket, but the product can overflow.
+    let scale = if ((last - first) * count).is_finite() {
+        1.0
+    } else {
+        0.25 / count
+    };
+    let distance = move |x: f64| x * scale - first * scale;
+    let span = distance(last);
+    let bucket_of = move |x: f64| ((distance(x) * count / span) as usize).min(bucket_count - 1);
+    move |&left, &right| bucket_of(left) == bucket_of(right)
+}
+
+fn extreme_row(
+    states: &[RowState],
+    rows: Range<usize>,
+    beats: impl Fn(usize, usize) -> bool,
+) -> usize {
+    let is_protected = |row: usize| states[row] == RowState::Protected;
+    let mut best = rows.start;
+    for row in rows {
+        let wins_tie = is_protected(row) && !is_protected(best) && !beats(best, row);
+        if beats(row, best) || wins_tie {
+            best = row;
+        }
+    }
+    best
+}

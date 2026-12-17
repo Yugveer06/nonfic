@@ -1,10 +1,11 @@
 use crate::events::{Series, change_indices, crossing_indices, peak_indices};
+use crate::fill::fill_indices;
 use crate::{Error, Interpolation};
 
 /// Synchronized series that share one x axis.
 #[derive(Clone, Debug)]
 pub struct Dataset<'a> {
-    rows: usize,
+    x: &'a [f64],
     series: Vec<Series<'a>>,
 }
 
@@ -46,7 +47,7 @@ pub struct Selection {
 
 impl<'a> Dataset<'a> {
     /// Creates a dataset from x values that are finite and strictly increasing.
-    pub fn new(x: &[f64]) -> Result<Self, Error> {
+    pub fn new(x: &'a [f64]) -> Result<Self, Error> {
         if x.is_empty() {
             return Err(Error::EmptyInput);
         }
@@ -58,7 +59,7 @@ impl<'a> Dataset<'a> {
         }
 
         Ok(Self {
-            rows: x.len(),
+            x,
             series: Vec::new(),
         })
     }
@@ -69,9 +70,10 @@ impl<'a> Dataset<'a> {
         values: &'a [f64],
         interpolation: Interpolation,
     ) -> Result<SeriesId, Error> {
-        if values.len() != self.rows {
+        let rows = self.x.len();
+        if values.len() != rows {
             return Err(Error::LengthMismatch {
-                expected: self.rows,
+                expected: rows,
                 actual: values.len(),
             });
         }
@@ -94,6 +96,7 @@ impl<'a> Dataset<'a> {
     /// series is passed to [`SampleOptions::preserve_changes`] or used by
     /// [`SampleOptions::preserve_above`]. Rows passed to
     /// [`SampleOptions::preserve_rows`] are always kept.
+    /// [`SampleOptions::max_points`] describes how spare budget is used.
     pub fn sample(&self, options: &SampleOptions) -> Result<Selection, Error> {
         let protected = self.protected_indices(options)?;
         let max_points = options.max_points.unwrap_or(protected.len());
@@ -105,10 +108,13 @@ impl<'a> Dataset<'a> {
             });
         }
 
-        let indices = if self.rows <= max_points {
-            (0..self.rows).collect()
-        } else {
+        let rows = self.x.len();
+        let indices = if rows <= max_points {
+            (0..rows).collect()
+        } else if protected.len() >= max_points || self.series.is_empty() {
             protected
+        } else {
+            fill_indices(self.x, &self.series, &protected, max_points)
         };
         Ok(Selection {
             indices,
@@ -117,12 +123,13 @@ impl<'a> Dataset<'a> {
     }
 
     fn protected_indices(&self, options: &SampleOptions) -> Result<Vec<usize>, Error> {
-        let mut indices = vec![0, self.rows - 1];
+        let rows = self.x.len();
+        let mut indices = vec![0, rows - 1];
         for &series in &options.changes {
             self.protect_changes(&mut indices, self.series(series)?);
         }
         for &row in &options.rows {
-            if row >= self.rows {
+            if row >= rows {
                 return Err(Error::RowOutOfRange { row });
             }
             indices.push(row);
@@ -182,8 +189,14 @@ impl SampleOptions {
         self
     }
 
-    /// Sets the point budget. A dataset that fits is kept whole; otherwise only
-    /// protected rows are kept, even if there is room for more.
+    /// Sets the point budget, an upper limit that may not be used in full.
+    ///
+    /// A dataset that fits is kept whole. Otherwise, the budget left after the
+    /// protected rows goes to the minimum and maximum of every series in
+    /// equal-width x buckets. When there isn't room for one bucket, series take
+    /// their minimum, then maximum, in the order they were added.
+    ///
+    /// Ties keep a protected row if there is one, otherwise the earliest row.
     pub fn max_points(mut self, max_points: usize) -> Self {
         self.max_points = Some(max_points);
         self

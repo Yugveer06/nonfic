@@ -27,6 +27,7 @@
 mod dataset;
 mod error;
 mod events;
+mod fill;
 
 pub use dataset::{Dataset, Overflow, SampleOptions, Selection, SeriesId};
 pub use error::Error;
