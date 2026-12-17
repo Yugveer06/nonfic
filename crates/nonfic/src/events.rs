@@ -53,6 +53,32 @@ pub(crate) fn gap_indices(values: &[f64]) -> Vec<usize> {
     indices
 }
 
+pub(crate) fn extreme_indices(values: &[f64], is_kept: impl Fn(usize) -> bool) -> Vec<usize> {
+    let mut minimum: Option<usize> = None;
+    let mut maximum: Option<usize> = None;
+    for (row, &value) in values.iter().enumerate() {
+        if value.is_nan() {
+            continue;
+        }
+        if minimum.is_none_or(|best| value < values[best]) {
+            minimum = Some(row);
+        }
+        if maximum.is_none_or(|best| value > values[best]) {
+            maximum = Some(row);
+        }
+    }
+
+    [minimum, maximum]
+        .into_iter()
+        .flatten()
+        .map(|earliest| {
+            (0..values.len())
+                .find(|&row| values[row] == values[earliest] && is_kept(row))
+                .unwrap_or(earliest)
+        })
+        .collect()
+}
+
 pub(crate) fn change_indices(values: &[f64]) -> Vec<usize> {
     let mut indices = Vec::new();
     for row in 1..values.len() {

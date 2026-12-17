@@ -1,4 +1,6 @@
-use crate::events::{Series, change_indices, crossing_indices, gap_indices, peak_indices};
+use crate::events::{
+    Series, change_indices, crossing_indices, extreme_indices, gap_indices, peak_indices,
+};
 use crate::fill::fill_indices;
 use crate::{Error, Interpolation};
 
@@ -27,6 +29,7 @@ pub(crate) struct Window {
 pub struct SampleOptions {
     above: Vec<(SeriesId, SeriesId)>,
     changes: Vec<SeriesId>,
+    extrema: Vec<SeriesId>,
     rows: Vec<usize>,
     x_range: Option<(f64, f64)>,
     max_points: Option<usize>,
@@ -116,7 +119,8 @@ impl<'a> Dataset<'a> {
     /// series is passed to [`SampleOptions::preserve_changes`] or used by
     /// [`SampleOptions::preserve_above`]. Rows passed to
     /// [`SampleOptions::preserve_rows`] are kept when they are in the active
-    /// range. [`SampleOptions::max_points`] describes how spare budget is used.
+    /// range. So are the lowest and highest value of every series passed to
+    /// [`SampleOptions::preserve_extrema`]. [`SampleOptions::max_points`] describes how spare budget is used.
     pub fn sample(&self, options: &SampleOptions) -> Result<Selection, Error> {
         self.validate_options(options)?;
         let Some(window) = self.window(options.x_range) else {
@@ -156,7 +160,7 @@ impl<'a> Dataset<'a> {
                 return Err(Error::InvalidRange);
             }
         }
-        for &series in &options.changes {
+        for &series in options.changes.iter().chain(&options.extrema) {
             self.series(series)?;
         }
         let rows = self.x.len();
@@ -238,6 +242,17 @@ impl<'a> Dataset<'a> {
         indices.sort_unstable();
         indices.dedup();
 
+        let mut extrema = Vec::new();
+        for &id in &options.extrema {
+            let values = &self.series[id.0].values[inside.clone()];
+            extrema.extend(extreme_indices(values, |row| {
+                indices.binary_search(&(row + window.first_in)).is_ok()
+            }));
+        }
+        indices.extend(extrema.into_iter().map(|row| row + window.first_in));
+        indices.sort_unstable();
+        indices.dedup();
+
         indices
     }
 
@@ -274,6 +289,18 @@ impl SampleOptions {
     /// Linear series are continuous, so this adds nothing for them.
     pub fn preserve_changes(mut self, series: SeriesId) -> Self {
         self.changes.push(series);
+        self
+    }
+
+    /// Preserves the lowest and highest value of `series` among the rows in the
+    /// active range.
+    ///
+    /// Missing values are ignored. A row that is already kept and holds an
+    /// extreme value counts for it, so nothing is added. Otherwise the
+    /// earliest row with that value is kept. Rows outside the x range, such as
+    /// the neighbors kept for crossing segments, are not considered.
+    pub fn preserve_extrema(mut self, series: SeriesId) -> Self {
+        self.extrema.push(series);
         self
     }
 
