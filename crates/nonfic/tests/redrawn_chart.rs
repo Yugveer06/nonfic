@@ -85,6 +85,7 @@ fn every_stretch_above_is_redrawn_exactly() {
     let x: [f64; ROWS] = std::array::from_fn(|row| row as f64);
     let all_rows: [usize; ROWS] = std::array::from_fn(|row| row);
     let mut reduced = 0;
+    let mut filled_extra = 0;
     let mut changed_by_endpoints_alone = 0;
 
     for case in 0..3_usize.pow(2 * ROWS as u32) {
@@ -119,11 +120,27 @@ fn every_stretch_above_is_redrawn_exactly() {
                 lower.values,
             );
             reduced += usize::from(kept.len() < ROWS);
+            for max_points in (kept.len() + 1)..ROWS {
+                let filled = data
+                    .sample(&options.clone().max_points(max_points))
+                    .unwrap()
+                    .indices;
+                assert!(filled.len() <= max_points);
+                assert_eq!(
+                    stretches_above(&upper, &lower, &filled),
+                    original,
+                    "budget {max_points}: upper {:?} {upper_interpolation:?}, lower {:?} {lower_interpolation:?}, filled {filled:?}",
+                    upper.values,
+                    lower.values,
+                );
+                filled_extra += usize::from(filled.len() > kept.len());
+            }
             changed_by_endpoints_alone +=
                 usize::from(stretches_above(&upper, &lower, &[0, ROWS - 1]) != original);
         }
     }
 
     assert!(reduced > 0);
+    assert!(filled_extra > 0);
     assert!(changed_by_endpoints_alone > 0);
 }
