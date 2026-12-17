@@ -35,6 +35,8 @@ pub enum Error {
         /// The offending row index.
         row: usize,
     },
+    /// The requested x range is not finite or has `start > end`.
+    InvalidRange,
     /// The rows that must be kept do not fit in the point budget.
     BudgetTooSmall {
         /// The smallest budget that fits them.
@@ -60,6 +62,7 @@ impl fmt::Display for Error {
             }
             Self::UnknownSeries => write!(f, "the series does not belong to this dataset"),
             Self::RowOutOfRange { row } => write!(f, "row {row} is outside the dataset"),
+            Self::InvalidRange => write!(f, "the requested x range is invalid"),
             Self::BudgetTooSmall {
                 required,
                 max_points,

@@ -1,3 +1,5 @@
+use std::ops::Range;
+
 use crate::Interpolation;
 
 #[derive(Clone, Debug)]
@@ -7,6 +9,13 @@ pub(crate) struct Series<'a> {
 }
 
 impl Series<'_> {
+    pub(crate) fn slice(&self, rows: Range<usize>) -> Self {
+        Self {
+            values: &self.values[rows],
+            interpolation: self.interpolation,
+        }
+    }
+
     fn value_before(&self, row: usize) -> f64 {
         match self.interpolation {
             Interpolation::Linear => self.values[row],

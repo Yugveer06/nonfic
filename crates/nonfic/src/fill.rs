@@ -1,3 +1,4 @@
+use crate::dataset::Window;
 use crate::events::Series;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -10,33 +11,35 @@ enum RowState {
 pub(crate) fn fill_indices(
     x: &[f64],
     series: &[Series<'_>],
+    window: Window,
     protected: &[usize],
     max_points: usize,
 ) -> Vec<usize> {
-    let mut states = vec![RowState::Unkept; x.len()];
+    let mut states = vec![RowState::Unkept; window.hi - window.lo + 1];
     for &row in protected {
-        states[row] = RowState::Protected;
+        states[row - window.lo] = RowState::Protected;
     }
 
     let mut remaining = max_points - protected.len();
+    let in_range_x = &x[window.first_in..window.after_in];
     let bucket_count = (remaining / (2 * series.len())).max(1);
-    let mut start = 0;
-    for bucket in x.chunk_by(same_bucket(x, bucket_count)) {
+    let mut start = window.first_in;
+    for bucket in in_range_x.chunk_by(same_bucket(in_range_x, bucket_count)) {
         let end = start + bucket.len();
         for Series { values, .. } in series {
             if remaining == 0 {
                 break;
             }
             let present = |row: &usize| !values[*row].is_nan();
-            let minimum = extreme_row(&states, (start..end).filter(present), |a, b| {
+            let minimum = extreme_row(&states, window.lo, (start..end).filter(present), |a, b| {
                 values[a] < values[b]
             });
-            let maximum = extreme_row(&states, (start..end).filter(present), |a, b| {
+            let maximum = extreme_row(&states, window.lo, (start..end).filter(present), |a, b| {
                 values[a] > values[b]
             });
             for row in [minimum, maximum].into_iter().flatten() {
-                if remaining > 0 && states[row] == RowState::Unkept {
-                    states[row] = RowState::Fill;
+                if remaining > 0 && states[row - window.lo] == RowState::Unkept {
+                    states[row - window.lo] = RowState::Fill;
                     remaining -= 1;
                 }
             }
@@ -44,8 +47,8 @@ pub(crate) fn fill_indices(
         start = end;
     }
 
-    (0..x.len())
-        .filter(|&row| states[row] != RowState::Unkept)
+    (window.lo..=window.hi)
+        .filter(|&row| states[row - window.lo] != RowState::Unkept)
         .collect()
 }
 
@@ -67,10 +70,11 @@ fn same_bucket(x: &[f64], bucket_count: usize) -> impl Fn(&f64, &f64) -> bool {
 
 fn extreme_row(
     states: &[RowState],
+    lo: usize,
     rows: impl Iterator<Item = usize>,
     beats: impl Fn(usize, usize) -> bool,
 ) -> Option<usize> {
-    let is_protected = |row: usize| states[row] == RowState::Protected;
+    let is_protected = |row: usize| states[row - lo] == RowState::Protected;
     let mut best: Option<usize> = None;
     for row in rows {
         let Some(current) = best else {
