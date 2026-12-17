@@ -2,6 +2,7 @@ use crate::events::{
     Series, change_indices, crossing_indices, extreme_indices, gap_indices, peak_indices,
 };
 use crate::fill::fill_indices;
+use crate::reasons::{Marks, Reason, Reasons, annotate, merge};
 use crate::{Error, Interpolation};
 
 /// Synchronized series that share one x axis.
@@ -53,6 +54,13 @@ pub enum Overflow {
 pub struct Selection {
     /// Original row indices, sorted and without duplicates.
     pub indices: Vec<usize>,
+    /// Every reason each row is kept, one entry per index.
+    pub reasons: Vec<Reasons>,
+    /// How many rows must be kept for a reason other than [`Reason::Fill`].
+    ///
+    /// This is the smallest [`SampleOptions::max_points`] that fits them, and
+    /// what [`Error::BudgetTooSmall`] reports as `required`.
+    pub protected: usize,
     /// Whether there are more indices than the point budget allows.
     pub budget_exceeded: bool,
 }
@@ -121,35 +129,47 @@ impl<'a> Dataset<'a> {
     /// [`SampleOptions::preserve_rows`] are kept when they are in the active
     /// range. So are the lowest and highest value of every series passed to
     /// [`SampleOptions::preserve_extrema`]. [`SampleOptions::max_points`] describes how spare budget is used.
+    ///
+    /// A row kept for several reasons appears once and counts once toward the
+    /// budget, with every reason in [`Selection::reasons`]. When the whole
+    /// active range fits the budget, the rows nothing protects are
+    /// [`Reason::Fill`].
     pub fn sample(&self, options: &SampleOptions) -> Result<Selection, Error> {
         self.validate_options(options)?;
         let Some(window) = self.window(options.x_range) else {
             return Ok(Selection {
                 indices: Vec::new(),
+                reasons: Vec::new(),
+                protected: 0,
                 budget_exceeded: false,
             });
         };
 
-        let protected = self.protected_indices(options, window);
-        let max_points = options.max_points.unwrap_or(protected.len());
-        let budget_exceeded = protected.len() > max_points;
+        let protected = self.protected_rows(options, window);
+        let required = protected.len();
+        let max_points = options.max_points.unwrap_or(required);
+        let budget_exceeded = required > max_points;
         if budget_exceeded && options.overflow == Overflow::Error {
             return Err(Error::BudgetTooSmall {
-                required: protected.len(),
+                required,
                 max_points,
             });
         }
 
         let active_rows = window.hi - window.lo + 1;
-        let indices = if active_rows <= max_points {
-            (window.lo..=window.hi).collect()
-        } else if protected.len() >= max_points || self.series.is_empty() {
-            protected
+        let (indices, reasons) = if active_rows <= max_points {
+            annotate(window.lo..=window.hi, &protected)
+        } else if required >= max_points || self.series.is_empty() {
+            protected.into_iter().unzip()
         } else {
-            fill_indices(self.x, &self.series, window, &protected, max_points)
+            let rows: Vec<usize> = protected.iter().map(|&(row, _)| row).collect();
+            let filled = fill_indices(self.x, &self.series, window, &rows, max_points);
+            annotate(filled.into_iter(), &protected)
         };
         Ok(Selection {
             indices,
+            reasons,
+            protected: required,
             budget_exceeded,
         })
     }
@@ -212,53 +232,63 @@ impl<'a> Dataset<'a> {
         })
     }
 
-    fn protected_indices(&self, options: &SampleOptions, window: Window) -> Vec<usize> {
+    fn protected_rows(&self, options: &SampleOptions, window: Window) -> Vec<(usize, Reasons)> {
         let inside = window.first_in..window.after_in;
-        let mut events = Vec::new();
+        let mut marks = Marks::new(window);
+        if !inside.is_empty() {
+            marks.mark(window.first_in, Reason::Edge);
+            marks.mark(window.after_in - 1, Reason::Edge);
+        }
+        if window.lo < window.first_in {
+            marks.mark(window.lo, Reason::Boundary);
+        }
+        if window.hi >= window.after_in {
+            marks.mark(window.hi, Reason::Boundary);
+        }
+
         for series in &self.series {
-            events.extend(gap_indices(&series.values[inside.clone()]));
+            marks.mark_inside(gap_indices(&series.values[inside.clone()]), Reason::Gap);
         }
         for &id in &options.changes {
-            self.protect_changes(&mut events, &self.series[id.0].slice(inside.clone()));
+            self.protect_changes(&mut marks, &self.series[id.0].slice(inside.clone()));
         }
         for &(upper, lower) in &options.above {
             let upper = self.series[upper.0].slice(inside.clone());
             let lower = self.series[lower.0].slice(inside.clone());
-            self.protect_changes(&mut events, &upper);
-            self.protect_changes(&mut events, &lower);
-            events.extend(crossing_indices(&upper, &lower));
-            events.extend(peak_indices(&upper, &lower));
+            self.protect_changes(&mut marks, &upper);
+            self.protect_changes(&mut marks, &lower);
+            marks.mark_inside(crossing_indices(&upper, &lower), Reason::Crossing);
+            marks.mark_inside(peak_indices(&upper, &lower), Reason::Peak);
+        }
+        for &row in &options.rows {
+            if (window.lo..=window.hi).contains(&row) {
+                marks.mark(row, Reason::Requested);
+            }
         }
 
-        let mut indices = vec![window.lo, window.first_in, window.after_in - 1, window.hi];
-        indices.extend(events.into_iter().map(|row| row + window.first_in));
-        indices.extend(
-            options
-                .rows
-                .iter()
-                .copied()
-                .filter(|row| (window.lo..=window.hi).contains(row)),
-        );
-        indices.sort_unstable();
-        indices.dedup();
+        let mut protected = marks.entries;
+        merge(&mut protected);
 
-        let mut extrema = Vec::new();
+        let mut extrema = Marks::new(window);
         for &id in &options.extrema {
             let values = &self.series[id.0].values[inside.clone()];
-            extrema.extend(extreme_indices(values, |row| {
-                indices.binary_search(&(row + window.first_in)).is_ok()
-            }));
+            let kept = |row: usize| {
+                let row = row + window.first_in;
+                protected
+                    .binary_search_by_key(&row, |&(kept, _)| kept)
+                    .is_ok()
+            };
+            extrema.mark_inside(extreme_indices(values, kept), Reason::Extremum);
         }
-        indices.extend(extrema.into_iter().map(|row| row + window.first_in));
-        indices.sort_unstable();
-        indices.dedup();
+        protected.extend(extrema.entries);
+        merge(&mut protected);
 
-        indices
+        protected
     }
 
-    fn protect_changes(&self, indices: &mut Vec<usize>, series: &Series<'a>) {
+    fn protect_changes(&self, marks: &mut Marks, series: &Series<'a>) {
         if series.interpolation == Interpolation::StepAfter {
-            indices.extend(change_indices(series.values));
+            marks.mark_inside(change_indices(series.values), Reason::Change);
         }
     }
 
