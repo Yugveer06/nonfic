@@ -28,9 +28,11 @@ mod dataset;
 mod error;
 mod events;
 mod fill;
+mod reasons;
 
 pub use dataset::{Dataset, Overflow, SampleOptions, Selection, SeriesId};
 pub use error::Error;
+pub use reasons::{Reason, Reasons};
 
 /// How the chart draws a series between two neighboring rows.
 #[non_exhaustive]
