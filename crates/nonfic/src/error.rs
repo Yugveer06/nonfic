@@ -30,6 +30,18 @@ pub enum Error {
     },
     /// The options name a series that this dataset does not have.
     UnknownSeries,
+    /// The options name a row that this dataset does not have.
+    RowOutOfRange {
+        /// The offending row index.
+        row: usize,
+    },
+    /// The rows that must be kept do not fit in the point budget.
+    BudgetTooSmall {
+        /// The smallest budget that fits them.
+        required: usize,
+        /// The requested budget.
+        max_points: usize,
+    },
 }
 
 impl fmt::Display for Error {
@@ -47,6 +59,16 @@ impl fmt::Display for Error {
                 write!(f, "the series value is not finite at row {row}")
             }
             Self::UnknownSeries => write!(f, "the series does not belong to this dataset"),
+            Self::RowOutOfRange { row } => write!(f, "row {row} is outside the dataset"),
+            Self::BudgetTooSmall {
+                required,
+                max_points,
+            } => {
+                write!(
+                    f,
+                    "{required} rows must be kept, but the budget is {max_points}"
+                )
+            }
         }
     }
 }
