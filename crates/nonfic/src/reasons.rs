@@ -13,12 +13,25 @@ pub enum Reason {
     Boundary,
     /// The last row before a run of missing values, its first row or the first
     /// row after it.
+    ///
+    /// Runs are found after clipping to the active rows, including
+    /// [`Boundary`](Self::Boundary) rows. A run that began before an
+    /// [`x_range`](crate::SampleOptions::x_range) starts at its boundary row.
     Gap,
     /// A row on either side of a change in a
     /// [`StepAfter`](crate::Interpolation::StepAfter) series that is protected.
+    ///
+    /// With an [`x_range`](crate::SampleOptions::x_range), a change counts when
+    /// its jump is drawn inside the range. A jump into the first row inside the
+    /// range marks that row and the [`Boundary`](Self::Boundary) row before it.
+    /// A jump past the right edge is not drawn and marks nothing.
     Change,
     /// A row on either side of a segment where one series moves from above
     /// another to not above it, or the reverse.
+    ///
+    /// With an [`x_range`](crate::SampleOptions::x_range), only segments
+    /// between two rows inside the range count. A [`Boundary`](Self::Boundary)
+    /// row is kept to draw the edge segment whether or not it crosses.
     Crossing,
     /// The row with the largest gap in a stretch where one series is above
     /// another.
