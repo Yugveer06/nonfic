@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Prepares a release PR: bumps the workspace version, drafts the CHANGELOG section
-# from the release notes merged since the last release, and opens the PR. Merging
-# the PR publishes the release.
+# Prepares a release PR: bumps the workspace and npm package versions, drafts
+# the CHANGELOG section from the release notes merged since the last release,
+# and opens the PR. Merging the PR publishes the release.
 #
 # Usage: bash scripts/bump-version.sh <patch|minor|major|X.Y.Z> [--local]
 #   X.Y.Z    an explicit version, needed for the first release
@@ -37,15 +37,7 @@ versions=$(manifest_value version < Cargo.toml)
 current=$versions
 repo_url=$(manifest_value repository < Cargo.toml)
 
-# The newest stable release tag. Pre-release tags such as v0.2.0-rc.1 don't count.
-tags=$(git tag --list 'v[0-9]*' --sort=-v:refname)
-last_tag=""
-while IFS= read -r tag; do
-  if [[ -n "$tag" && $tag != *-* ]]; then
-    last_tag=$tag
-    break
-  fi
-done <<< "$tags"
+last_tag=$(latest_release_tag)
 if [[ -n "$last_tag" ]]; then
   git merge-base --is-ancestor "$last_tag" HEAD || die "$last_tag is not in the history of main"
 fi
@@ -64,100 +56,66 @@ else
   esac
 fi
 [[ -z $(git tag --list "v$next") ]] || die "v$next is already tagged"
+if changelog_has_version "$next" CHANGELOG.md; then
+  die "CHANGELOG.md already has a section for $next"
+fi
 
-log_file=$(mktemp)
-trap 'rm -f "$log_file"' EXIT
-git log --reverse --format='%s%n%b%x1e' "${last_tag:+$last_tag..}HEAD" > "$log_file"
-
-breaking=() output=() other=() skipped=() malformed=()
-while IFS= read -r -d $'\x1e' record; do
-  record=${record#$'\n'}
-  [[ -n "$record" ]] || continue
-  subject=${record%%$'\n'*}
-  pr=$(sed -n 's/.*(#\([0-9][0-9]*\))$/\1/p' <<< "$subject")
-  problems=$(release_notes_problems <<< "$record")
-  if [[ -n "$problems" ]]; then
-    malformed+=("$subject: ${problems//$'\n'/; }")
-    # A Breaking: or Output: line hidden by bad formatting still sets the minimum bump.
-    while IFS= read -r line; do
-      text=${line#*: }
-      text=${text#"${text%%[![:space:]]*}"}
-      text=${text#[-*+]}
-      case $(release_notes_kind "-$text") in
-        breaking) breaking+=("-$text") ;;
-        output) output+=("-$text") ;;
-      esac
-    done <<< "$problems"
-  fi
-  entries=$(release_notes_entries <<< "$record")
-  if [[ -z "$entries" ]]; then
-    skipped+=("no notes: $subject")
-    continue
-  fi
-  while IFS= read -r entry; do
-    kind=$(release_notes_kind "$entry")
-    if [[ $kind == na ]]; then
-      skipped+=("N/A: $subject")
-      continue
-    fi
-    [[ -n "$pr" ]] && entry="$entry ([#$pr]($repo_url/pull/$pr))"
-    case $kind in
-      breaking) breaking+=("$entry") ;;
-      output) output+=("$entry") ;;
-      *) other+=("$entry") ;;
-    esac
-  done <<< "$entries"
-done < "$log_file"
+collect_release_notes "${last_tag:+$last_tag..}HEAD" "$repo_url"
 
 if [[ -n "$base" ]]; then
-  IFS=. read -r bmajor bminor _ <<< "$base"
-  IFS=. read -r nmajor nminor _ <<< "$next"
-  [[ $(printf '%s\n' "$base" "$next" | sort -V | tail -n1) == "$next" && "$next" != "$base" ]] ||
-    die "v$next is not newer than $last_tag"
-  if [[ $nmajor == "$bmajor" && $nminor == "$bminor" ]]; then
-    kind="patch"
-  elif [[ $nmajor == "$bmajor" ]]; then
-    kind="minor"
-  else
-    kind="major"
-  fi
-  if ((${#breaking[@]})) && [[ $kind == patch || ($kind == minor && $bmajor -ge 1) ]]; then
-    die "Breaking notes since $last_tag need a $([[ $bmajor -ge 1 ]] && echo major || echo minor) release"
-  fi
-  if ((${#output[@]})) && [[ $kind == patch ]]; then
-    die "Output notes since $last_tag need at least a minor release"
-  fi
-  msrv_then=$(git show "$last_tag:Cargo.toml" | manifest_value rust-version)
-  msrv_now=$(manifest_value rust-version < Cargo.toml)
-  if [[ $kind == patch && "$msrv_then" != "$msrv_now" &&
-    $(printf '%s\n' "$msrv_then" "$msrv_now" | sort -V | tail -n1) == "$msrv_now" ]]; then
-    die "rust-version rose since $last_tag ($msrv_then -> $msrv_now); that needs at least a minor release"
-  fi
+  check_bump_level "$last_tag" "$next" "${#RN_BREAKING[@]}" "${#RN_OUTPUT[@]}" || exit 1
   command -v cargo-semver-checks > /dev/null ||
     die "install cargo-semver-checks first: cargo install --locked cargo-semver-checks"
 fi
 
 branch=release/v$next
 git switch --quiet -c "$branch"
-trap 'rm -f "$log_file"; printf "Stopped on %s. To undo: git switch -f main && git branch -D %s\n" "$branch" "$branch" >&2' ERR
+trap 'printf "Stopped on %s. To undo: git switch -f main && git branch -D %s\n" "$branch" "$branch" >&2' ERR
 if [[ "$next" != "$current" ]]; then
   sed "s/^\(version[[:space:]]*=[[:space:]]*\)\"$current\"/\1\"$next\"/" Cargo.toml > Cargo.toml.new
   mv Cargo.toml.new Cargo.toml
   cargo update --workspace --quiet
 fi
 
+node - "$next" << 'NODE'
+const fs = require("node:fs");
+const next = process.argv[2];
+
+const pkgPath = "packages/nonfic/package.json";
+const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf8"));
+if (pkg.version !== next) {
+  pkg.version = next;
+  fs.writeFileSync(pkgPath, `${JSON.stringify(pkg, null, 2)}\n`);
+}
+
+const lockPath = "packages/nonfic/package-lock.json";
+const lock = JSON.parse(fs.readFileSync(lockPath, "utf8"));
+let lockChanged = false;
+if (lock.version !== next) {
+  lock.version = next;
+  lockChanged = true;
+}
+if (lock.packages && lock.packages[""] && lock.packages[""].version !== next) {
+  lock.packages[""].version = next;
+  lockChanged = true;
+}
+if (lockChanged) {
+  fs.writeFileSync(lockPath, `${JSON.stringify(lock, null, 2)}\n`);
+}
+NODE
+
 # Compare the API with the last release. Without --release-type the checker reads
 # the bump from the versions, so 0.1.0 -> 0.2.0 may break the API, as Cargo allows.
 # The second run, as a minor release, finds breaks that no Breaking: note admits.
 if [[ -n "$last_tag" ]]; then
   cargo semver-checks check-release -p nonfic --baseline-rev "$last_tag"
-  if ((${#breaking[@]} == 0)) &&
+  if ((${#RN_BREAKING[@]} == 0)) &&
     ! cargo semver-checks check-release -p nonfic --baseline-rev "$last_tag" --release-type minor > /dev/null 2>&1; then
     die "cargo semver-checks found a breaking API change, but no release note since $last_tag starts with Breaking:"
   fi
 fi
 
-notes=("${breaking[@]}" "${output[@]}" "${other[@]}")
+notes=("${RN_BREAKING[@]}" "${RN_OUTPUT[@]}" "${RN_OTHER[@]}")
 ((${#notes[@]})) || notes=("- No user-facing changes.")
 [[ -f CHANGELOG.md ]] || printf '# Changelog\n' > CHANGELOG.md
 {
@@ -170,7 +128,7 @@ mv CHANGELOG.md.new CHANGELOG.md
 
 bash scripts/check.sh
 
-git add Cargo.toml Cargo.lock CHANGELOG.md
+git add Cargo.toml Cargo.lock packages/nonfic/package.json packages/nonfic/package-lock.json CHANGELOG.md
 git commit --quiet --file - << MSG
 Release v$next
 
@@ -178,16 +136,17 @@ Release Notes:
 
 - N/A
 MSG
-trap 'rm -f "$log_file"' ERR
+bash scripts/verify-release.sh
+trap - ERR
 
 printf '\nPrepared v%s on branch %s.\n' "$next" "$branch"
-if ((${#malformed[@]})); then
+if ((${#RN_MALFORMED[@]})); then
   printf 'These commits have malformed release notes. Check by hand that nothing Breaking or Output was missed:\n'
-  printf '  %s\n' "${malformed[@]}"
+  printf '  %s\n' "${RN_MALFORMED[@]}"
 fi
-if ((${#skipped[@]})); then
+if ((${#RN_SKIPPED[@]})); then
   printf 'Left out of the changelog, check these are right:\n'
-  printf '  %s\n' "${skipped[@]}"
+  printf '  %s\n' "${RN_SKIPPED[@]}"
 fi
 
 if $local_only; then
