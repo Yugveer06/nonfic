@@ -19,6 +19,12 @@ use js_sys::{
 use nonfic::Interpolation;
 use wasm_bindgen::prelude::*;
 
+#[wasm_bindgen(module = "/src/numbers.js")]
+extern "C" {
+    #[wasm_bindgen(js_name = copyNumbers)]
+    fn copy_numbers(array: &Array) -> JsValue;
+}
+
 #[wasm_bindgen(typescript_custom_section)]
 const NUMBER_ARRAY: &str = r#"
 /** An array of numbers, or a typed array of numbers, from any realm. */
@@ -78,15 +84,14 @@ fn numbers(value: &JsValue, argument: &'static str) -> Result<Vec<f64>, JsValue>
             return Ok(value.unchecked_ref::<Float64Array>().to_vec());
         }
     } else if Array::is_array(value) {
-        let array = value.unchecked_ref::<Array>();
-        let mut numbers = Vec::with_capacity(array.length() as usize);
-        for (position, item) in array.iter().enumerate() {
-            let number = item
-                .as_f64()
-                .ok_or_else(|| bad(argument, Some(position), "a number"))?;
-            numbers.push(number);
-        }
-        return Ok(numbers);
+        let copy = copy_numbers(value.unchecked_ref::<Array>());
+        return match copy.dyn_into::<Float64Array>() {
+            Ok(numbers) => Ok(numbers.to_vec()),
+            Err(position) => {
+                let position = position.as_f64().map(|position| position as usize);
+                Err(bad(argument, position, "a number"))
+            }
+        };
     }
     Err(bad(argument, None, "an array of numbers"))
 }
