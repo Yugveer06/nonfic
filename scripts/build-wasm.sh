@@ -17,7 +17,13 @@ fi
 locked=${CI:+--locked}
 
 source scripts/lib/wasm-bindgen.sh
-rm -rf "$out_dir"/nonfic_wasm* "$out_dir/snippets" target/wasm32-unknown-unknown/release/nonfic_wasm.wasm
+rm -rf \
+  "$out_dir/nonfic_wasm.js" \
+  "$out_dir/nonfic_wasm.d.ts" \
+  "$out_dir/nonfic_wasm_bg.wasm" \
+  "$out_dir/nonfic_wasm_bg.wasm.d.ts" \
+  "$out_dir"/snippets/nonfic-wasm-* \
+  target/wasm32-unknown-unknown/release/nonfic_wasm.wasm
 cargo build -p nonfic-wasm --lib --release --target wasm32-unknown-unknown --target-dir target $locked
 cli=$(wasm_bindgen_cli)
 "$cli" --target "$target" --out-dir "$out_dir" target/wasm32-unknown-unknown/release/nonfic_wasm.wasm
