@@ -1,15 +1,15 @@
-# nonfic
+# nonfic-js
 
 Downsample synchronized time series for charts while preserving the relationships you specify.
 
-> **Early development.** Nothing is released yet and the API will change.
+> **Early development.** The API may change before 1.0.
 
 Reducing each chart series on its own can make two lines cross that never did, or drop a brief event. nonfic picks one shared set of original row indices for all series, keeps the events you mark important, and tells you when the point budget is too small. You keep your own timestamps, payloads and renderer. It is a WebAssembly build of the [nonfic Rust crate](https://github.com/Yugveer06/nonfic).
 
 ## Usage
 
 ```js
-import { Dataset, init } from "nonfic";
+import { Dataset, init } from "nonfic-js";
 
 await init(); // in a browser; Node loads the module for you
 
@@ -57,7 +57,7 @@ The first and last row of the range and the rows around every run of missing val
 Every rejected input throws a `NonficError`. Narrow on `error.details.kind`:
 
 ```js
-import { isNonficError } from "nonfic";
+import { isNonficError } from "nonfic-js";
 
 try {
   data.sample({ above: [[0, 1]], maxPoints: 3 });
@@ -76,7 +76,7 @@ With Vite 7 (seen in 7.3.8; Vite 8.4.4 works with defaults), dev pre-bundling mo
 
 ```js
 optimizeDeps: {
-  exclude: ["nonfic"],
+  exclude: ["nonfic-js"],
 }
 ```
 

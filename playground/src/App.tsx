@@ -1,5 +1,5 @@
 import { Moon, Sun } from "lucide-react";
-import { Dataset } from "nonfic";
+import { Dataset } from "nonfic-js";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { type ChartError, ERROR_KINDS } from "./audit.ts";
 import { datasetInput, type Pull, pulled, SCENARIOS, type Scenario } from "./datasets.ts";

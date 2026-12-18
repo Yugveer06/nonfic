@@ -213,22 +213,23 @@ jobs:
           pack_dir="${RUNNER_TEMP}/npm-pack"
           rm -rf "$pack_dir"
           mkdir -p "$pack_dir"
+          pkg_name=$(node -p "require('./packages/nonfic/package.json').name")
           (cd packages/nonfic && npm pack --ignore-scripts --pack-destination "$pack_dir")
-          tarball="${pack_dir}/nonfic-${VERSION}.tgz"
+          tarball="${pack_dir}/${pkg_name}-${VERSION}.tgz"
           [[ -f "$tarball" ]] || { echo "error: expected tarball ${tarball}" >&2; exit 1; }
           local_shasum=$(sha1sum "$tarball" | awk '{print $1}')
 
           body_file=$(mktemp)
           trap 'rm -f "$body_file"' EXIT
           status=$(curl -sS -o "$body_file" -w '%{http_code}' \
-            "https://registry.npmjs.org/nonfic/${VERSION}")
+            "https://registry.npmjs.org/${pkg_name}/${VERSION}")
           if [[ "$status" == "200" ]]; then
             remote_shasum=$(node -e 'const d = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8")); process.stdout.write((d.dist && d.dist.shasum) || "");' "$body_file")
             if [[ "$remote_shasum" != "$local_shasum" ]]; then
               echo "error: npm shasum (${remote_shasum}) differs from built tarball (${local_shasum})" >&2
               exit 1
             fi
-            echo "nonfic@${VERSION} is already on npm with matching shasum ${local_shasum}."
+            echo "${pkg_name}@${VERSION} is already on npm with matching shasum ${local_shasum}."
             echo "already_published=true" >> "$GITHUB_OUTPUT"
           elif [[ "$status" == "404" ]]; then
             echo "already_published=false" >> "$GITHUB_OUTPUT"

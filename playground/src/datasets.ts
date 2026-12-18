@@ -1,4 +1,4 @@
-import type { DatasetInput } from "nonfic";
+import type { DatasetInput } from "nonfic-js";
 import type { Interpolation } from "./audit.ts";
 
 export interface Series {

@@ -1,4 +1,4 @@
-import { reasonNames } from "nonfic";
+import { reasonNames } from "nonfic-js";
 import { type MouseEvent, type PointerEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { aboveAt } from "./audit.ts";
 import type { Pull } from "./datasets.ts";

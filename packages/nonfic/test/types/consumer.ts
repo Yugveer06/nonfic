@@ -1,4 +1,4 @@
-import { Dataset, hasReason, init, isNonficError, NonficError, Reason, reasonNames, type Selection } from "nonfic";
+import { Dataset, hasReason, init, isNonficError, NonficError, Reason, reasonNames, type Selection } from "nonfic-js";
 
 await init();
 
