@@ -1,0 +1,61 @@
+name: Playground
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - playground/**
+      - packages/nonfic/**
+      - crates/**
+      - Cargo.lock
+      - Cargo.toml
+      - rust-toolchain.toml
+      - scripts/build-wasm.sh
+      - scripts/lib/**
+      - .github/workflows/playground.yml
+  workflow_dispatch:
+
+# A newer push replaces a waiting deploy, but a running one finishes.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      - run: bash scripts/build-wasm.sh web packages/nonfic/src/wasm
+      - run: npm ci --ignore-scripts --no-audit --no-fund --prefix packages/nonfic
+      - run: npm run build --prefix packages/nonfic
+      - run: npm ci --ignore-scripts --no-audit --no-fund --prefix playground
+      - run: npm test --prefix playground
+      - run: npm run build --prefix playground
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: playground/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
