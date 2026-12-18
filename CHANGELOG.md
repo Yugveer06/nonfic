@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 - 2026-12-18
+## 0.1.1 - 2026-12-18
 
 - Breaking: Changed step-change preservation to require `preserve_changes` or participation in `preserve_above`. ([#4](https://github.com/Yugveer06/nonfic/pull/4))
 - Breaking: Changed `Dataset::new` to borrow the x values for the lifetime of the dataset. ([#5](https://github.com/Yugveer06/nonfic/pull/5))
@@ -16,4 +16,8 @@
 - Added `SampleOptions::preserve_extrema` to keep the lowest and highest value of a series. ([#8](https://github.com/Yugveer06/nonfic/pull/8))
 - Added `Selection::reasons` and `Selection::protected` to report why each row was kept and how many rows the budget must fit. ([#9](https://github.com/Yugveer06/nonfic/pull/9))
 - Improved `Selection::reasons` for an `x_range`: a step change or a run of missing values at the edge now also marks the outside neighbor row it touches. ([#11](https://github.com/Yugveer06/nonfic/pull/11))
-- Added the `nonfic` npm package for JavaScript and TypeScript. ([#15](https://github.com/Yugveer06/nonfic/pull/15))
+- Added the `nonfic-js` npm package for JavaScript and TypeScript. ([#15](https://github.com/Yugveer06/nonfic/pull/15))
+
+## 0.1.0 - 2026-12-18
+
+- Initial crates.io release; the npm package (`nonfic-js`) ships starting in `0.1.1`.
