@@ -1,6 +1,6 @@
 {
   "name": "nonfic-js",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Downsample synchronized time series for charts while preserving the relationships you specify.",
   "keywords": [
     "downsampling",
