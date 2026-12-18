@@ -1,4 +1,4 @@
-import { type Dataset, isNonficError } from "nonfic";
+import { type Dataset, isNonficError } from "nonfic-js";
 import { bridgedGaps, type ChartError, drawnValues, misreadEvents } from "./audit.ts";
 import type { Scenario, Series } from "./datasets.ts";
 import { lttb } from "./lttb.ts";

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { after, test } from "node:test";
-import { Dataset, hasReason, init, isNonficError, NonficError, Reason, reasonNames } from "nonfic";
+import { Dataset, hasReason, init, isNonficError, NonficError, Reason, reasonNames } from "nonfic-js";
 import { initSync } from "../dist/wasm/nonfic_wasm.js";
 
 const opened = [];

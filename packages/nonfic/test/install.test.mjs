@@ -24,7 +24,7 @@ test("the packed tarball installs and runs from a clean directory", () => {
 
     writeFileSync(
       join(consumer, "check.mjs"),
-      `import { Dataset } from "nonfic";
+      `import { Dataset } from "nonfic-js";
 const dataset = new Dataset({ x: [0, 1, 2, 3, 4, 5, 6], series: [
   { values: [60, 65, 70, 90, 70, 65, 60], interpolation: "linear" },
   { values: [80, 80, 80, 80, 80, 80, 80], interpolation: "stepAfter" },
@@ -38,7 +38,7 @@ dataset.free();
 
     writeFileSync(
       join(consumer, "check.cjs"),
-      `const { Dataset } = require("nonfic");
+      `const { Dataset } = require("nonfic-js");
 const dataset = new Dataset({ x: [0, 1, 2], series: [] });
 console.log(dataset.rows);
 dataset.free();
@@ -55,7 +55,7 @@ dataset.free();
       join(consumer, "check-browser-default.mjs"),
       `import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { Dataset, init } from "./node_modules/nonfic/dist/index.js";
+import { Dataset, init } from "./node_modules/nonfic-js/dist/index.js";
 
 const requested = [];
 globalThis.fetch = async (url) => {
@@ -64,7 +64,7 @@ globalThis.fetch = async (url) => {
 };
 
 await init();
-assert.deepEqual(requested, [new URL("./node_modules/nonfic/dist/wasm/nonfic_wasm_bg.wasm", import.meta.url).href]);
+assert.deepEqual(requested, [new URL("./node_modules/nonfic-js/dist/wasm/nonfic_wasm_bg.wasm", import.meta.url).href]);
 
 const dataset = new Dataset({ x: [0, 1, 2], series: [] });
 console.log(dataset.rows);
@@ -79,7 +79,7 @@ dataset.free();
 
     const repoRoot = join(packageDir, "..", "..");
     for (const license of ["LICENSE-MIT", "LICENSE-APACHE"]) {
-      const installed = readFileSync(join(consumer, "node_modules", "nonfic", license));
+      const installed = readFileSync(join(consumer, "node_modules", "nonfic-js", license));
       const rootCopy = readFileSync(join(repoRoot, license));
       assert.deepEqual(installed, rootCopy, `${license} differs from repo root`);
     }
