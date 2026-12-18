@@ -23,19 +23,24 @@ run cargo test --workspace $locked
 run cargo doc --workspace --no-deps $locked
 run cargo check -p nonfic --lib --target wasm32-unknown-unknown $locked
 
-# The Wasm build is tested on the exact binary JavaScript would load. Neither
-# tool is optional, so a missing one fails instead of skipping. The build goes
-# to ./target whatever CARGO_TARGET_DIR says, because the paths below, the CLI
-# cache and the Node tests all read from there, and the old output is removed
-# so a failed step cannot leave a stale binary to test.
+# The Wasm build and the npm package are tested on the exact binaries they
+# ship. None of the tools is optional, so a missing one fails instead of
+# skipping. Both builds delete their old output first.
 command -v node >/dev/null || { echo "node is required to test nonfic-wasm" >&2; exit 1; }
-source scripts/lib/wasm-bindgen.sh
-rm -rf target/nonfic-wasm-node target/wasm32-unknown-unknown/release/nonfic_wasm.wasm
-run cargo build -p nonfic-wasm --lib --release --target wasm32-unknown-unknown --target-dir target $locked
-cli=$(wasm_bindgen_cli)
-run "$cli" --target nodejs --out-dir target/nonfic-wasm-node \
-  target/wasm32-unknown-unknown/release/nonfic_wasm.wasm
+run node --version
+run bash scripts/build-wasm.sh nodejs target/nonfic-wasm-node
 run node --test crates/nonfic-wasm/tests/parity.test.mjs
+
+package_version=$(node -p "require('./packages/nonfic/package.json').version")
+[ "$package_version" = "$(manifest_value version < Cargo.toml)" ] || {
+  echo "packages/nonfic/package.json version $package_version differs from Cargo.toml" >&2
+  exit 1
+}
+run bash scripts/build-wasm.sh web packages/nonfic/src/wasm
+run npm ci --ignore-scripts --no-audit --no-fund --prefix packages/nonfic
+run npm run build --prefix packages/nonfic
+run npm run typecheck --prefix packages/nonfic
+run npm test --prefix packages/nonfic
 
 if ! rustup run "$msrv" rustc --version >/dev/null 2>&1; then
   run rustup toolchain install "$msrv" --profile minimal --no-self-update
