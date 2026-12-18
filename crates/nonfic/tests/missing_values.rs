@@ -57,9 +57,10 @@ fn a_bucket_with_only_missing_rows_gets_no_fill() {
     )
     .unwrap();
 
-    // Two buckets: rows 0-5 and rows 6-11, the second entirely missing.
+    // Two buckets: rows 0-5 and rows 6-11, the second entirely missing. Two of
+    // the three rows left over go to 2 and 1, and the last has nowhere to go.
     let selection = data.sample(&SampleOptions::new().max_points(8)).unwrap();
-    assert_eq!(selection.indices, [0, 3, 4, 5, 11]);
+    assert_eq!(selection.indices, [0, 1, 2, 3, 4, 5, 11]);
 }
 
 #[test]

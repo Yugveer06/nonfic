@@ -25,11 +25,13 @@ fn sample(max_points: usize, overflow: Overflow) -> Result<Selection, Error> {
 #[test]
 fn a_budget_that_fits_every_protected_row_is_enough() {
     for overflow in [Overflow::Error, Overflow::Expand] {
-        for max_points in [5, 7] {
-            let selection = sample(max_points, overflow).unwrap();
-            assert_eq!(selection.indices, PROTECTED);
-            assert!(!selection.budget_exceeded);
-        }
+        let exact = sample(5, overflow).unwrap();
+        assert_eq!(exact.indices, PROTECTED);
+        assert!(!exact.budget_exceeded);
+
+        let spare = sample(7, overflow).unwrap();
+        assert_eq!(spare.indices, [0, 2, 3, 4, 5, 6, 7]);
+        assert!(!spare.budget_exceeded);
     }
 }
 

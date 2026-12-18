@@ -380,6 +380,11 @@ impl SampleOptions {
     /// in equal-width x buckets. When there isn't room for one bucket, series
     /// take their minimum, then maximum, in the order they were added.
     ///
+    /// Buckets where a series is flat take no rows for it. Rows left over go one
+    /// at a time to the row furthest from the drawn lines, relative to its
+    /// series' range, until every line is exact. Rows can also stay unspent when
+    /// finding them would take too long.
+    ///
     /// Ties keep a protected row if there is one, otherwise the earliest row.
     pub fn max_points(mut self, max_points: usize) -> Self {
         self.max_points = Some(max_points);
