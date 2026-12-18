@@ -108,7 +108,7 @@ fn a_row_filled_earlier_does_not_win_a_tie_as_if_it_were_protected() {
     data.add_series(&[5.0, 5.0, 1.0, 1.0, 5.0, 5.0], Linear)
         .unwrap();
 
-    let selection = data.sample(&SampleOptions::new().max_points(5)).unwrap();
+    let selection = data.sample(&SampleOptions::new().max_points(4)).unwrap();
 
     assert_eq!(
         reasons_by_row(&selection),

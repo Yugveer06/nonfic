@@ -44,7 +44,7 @@ Here `nonfic` keeps the start and end (`0`, `6`) plus the stretch where `speed` 
 - **`preserve_rows(rows)`:** specific row indices you want to keep whenever they fall inside the active range.
 - **`x_range(start, end)`:** zoom into `[start, end]`, keeping the rows inside plus the immediate neighbor outside each edge so lines enter and exit cleanly.
 
-**Point budget:** Set `max_points` to cap how many rows come back (omit it to return only the required rows). A row needed by multiple rules is counted once and keeps every reason in `selection.reasons`. If the required rows exceed `max_points`, `Overflow::Error` (default) returns an error with the minimum count needed, while `Overflow::Expand` keeps them all and sets `selection.budget_exceeded`. When spare budget remains, it fills in the min and max of each series across equal-width x buckets, cycling through series in the order you added them.
+**Point budget:** Set `max_points` to cap how many rows come back (omit it to return only the required rows). A row needed by multiple rules is counted once and keeps every reason in `selection.reasons`. If the required rows exceed `max_points`, `Overflow::Error` (default) returns an error with the minimum count needed, while `Overflow::Expand` keeps them all and sets `selection.budget_exceeded`. When spare budget remains, it fills in the min and max of each series across equal-width x buckets, cycling through series in the order you added them and skipping buckets where a series is flat. Points still left over go one by one wherever the drawn lines are furthest from your data, relative to each series' range.
 
 ## What your data and chart must do
 
