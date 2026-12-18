@@ -254,3 +254,172 @@ fn a_requested_row_next_to_a_gap_keeps_both_reasons() {
         ]
     );
 }
+
+#[test]
+fn a_jump_into_the_first_row_of_the_range_marks_both_rows_as_changes() {
+    let x = seconds(6);
+    let (data, options) = step_series_with_shared_rows(&x);
+
+    let selection = data.sample(&options.x_range(1.5, 3.5)).unwrap();
+
+    assert_eq!(
+        reasons_by_row(&selection),
+        [
+            (1, vec![Boundary, Change]),
+            (2, vec![Edge, Change, Extremum]),
+            (3, vec![Edge]),
+            (4, vec![Boundary]),
+        ]
+    );
+    let without_changes = data
+        .sample(&SampleOptions::new().x_range(1.5, 3.5))
+        .unwrap();
+    assert_eq!(selection.indices, without_changes.indices);
+    assert_eq!(selection.protected, without_changes.protected);
+}
+
+#[test]
+fn a_jump_past_the_right_edge_or_beyond_both_rows_inside_is_not_a_change() {
+    let x = seconds(6);
+    let (data, options) = step_series_with_shared_rows(&x);
+
+    let right = data.sample(&options.clone().x_range(2.5, 4.5)).unwrap();
+    assert_eq!(
+        reasons_by_row(&right),
+        [
+            (2, vec![Boundary]),
+            (3, vec![Edge, Extremum]),
+            (4, vec![Edge]),
+            (5, vec![Boundary]),
+        ]
+    );
+
+    let between = data.sample(&options.x_range(1.2, 1.8)).unwrap();
+    assert_eq!(
+        reasons_by_row(&between),
+        [(1, vec![Boundary]), (2, vec![Boundary])]
+    );
+}
+
+#[test]
+fn only_a_protected_series_marks_a_jump_at_the_left_edge() {
+    let x = seconds(6);
+    let mut data = Dataset::new(&x).unwrap();
+    let steps = data
+        .add_series(&[1.0, 1.0, 3.0, 3.0, 3.0, 1.0], StepAfter)
+        .unwrap();
+    let flat = data.add_series(&[0.0; 6], Linear).unwrap();
+
+    let unprotected = data
+        .sample(&SampleOptions::new().x_range(1.5, 3.5))
+        .unwrap();
+    assert_eq!(
+        reasons_by_row(&unprotected),
+        [
+            (1, vec![Boundary]),
+            (2, vec![Edge]),
+            (3, vec![Edge]),
+            (4, vec![Boundary]),
+        ]
+    );
+
+    let compared = data
+        .sample(
+            &SampleOptions::new()
+                .preserve_above(flat, steps)
+                .x_range(1.5, 3.5),
+        )
+        .unwrap();
+    assert_eq!(
+        reasons_by_row(&compared),
+        [
+            (1, vec![Boundary, Change]),
+            (2, vec![Edge, Change]),
+            (3, vec![Edge]),
+            (4, vec![Boundary]),
+        ]
+    );
+}
+
+#[test]
+fn a_gap_touching_the_range_edge_marks_the_boundary_row_beside_it() {
+    let x = seconds(6);
+    let nan = f64::NAN;
+    let reasons = |values: &[f64]| {
+        let mut data = Dataset::new(&x).unwrap();
+        data.add_series(values, Linear).unwrap();
+        let options = SampleOptions::new().x_range(1.5, 3.5);
+        let selection = data.sample(&options).unwrap();
+        assert_eq!(selection.indices, [1, 2, 3, 4]);
+        assert_eq!(selection.protected, 4);
+        reasons_by_row(&selection)
+    };
+
+    assert_eq!(
+        reasons(&[1.0, 1.0, nan, 1.0, 1.0, 1.0]),
+        [
+            (1, vec![Boundary, Gap]),
+            (2, vec![Edge, Gap]),
+            (3, vec![Edge, Gap]),
+            (4, vec![Boundary]),
+        ]
+    );
+    assert_eq!(
+        reasons(&[1.0, 1.0, 1.0, 1.0, nan, 1.0]),
+        [
+            (1, vec![Boundary]),
+            (2, vec![Edge]),
+            (3, vec![Edge, Gap]),
+            (4, vec![Boundary, Gap]),
+        ]
+    );
+}
+
+#[test]
+fn a_jump_at_the_left_edge_is_marked_whichever_side_of_the_comparison_it_is_on() {
+    let x = seconds(6);
+    let mut data = Dataset::new(&x).unwrap();
+    let steps = data
+        .add_series(&[1.0, 1.0, 3.0, 3.0, 3.0, 1.0], StepAfter)
+        .unwrap();
+    let flat = data.add_series(&[0.0; 6], Linear).unwrap();
+
+    let selection = data
+        .sample(
+            &SampleOptions::new()
+                .preserve_above(steps, flat)
+                .x_range(1.5, 3.5),
+        )
+        .unwrap();
+
+    assert_eq!(
+        reasons_by_row(&selection),
+        [
+            (1, vec![Boundary, Change]),
+            (2, vec![Edge, Change, Peak]),
+            (3, vec![Edge]),
+            (4, vec![Boundary]),
+        ]
+    );
+}
+
+#[test]
+fn a_run_of_missing_values_that_began_before_the_range_starts_at_its_boundary_row() {
+    let x = seconds(4);
+    let mut data = Dataset::new(&x).unwrap();
+    data.add_series(&[f64::NAN, f64::NAN, f64::NAN, 1.0], Linear)
+        .unwrap();
+
+    let selection = data
+        .sample(&SampleOptions::new().x_range(1.5, 3.0))
+        .unwrap();
+
+    assert_eq!(
+        reasons_by_row(&selection),
+        [
+            (1, vec![Boundary, Gap]),
+            (2, vec![Edge]),
+            (3, vec![Edge, Gap]),
+        ]
+    );
+}

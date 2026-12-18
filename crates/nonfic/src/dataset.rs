@@ -247,16 +247,18 @@ impl<'a> Dataset<'a> {
         }
 
         for series in &self.series {
-            marks.mark_inside(gap_indices(&series.values[inside.clone()]), Reason::Gap);
+            for row in gap_indices(&series.values[window.lo..=window.hi]) {
+                marks.mark(row + window.lo, Reason::Gap);
+            }
         }
         for &id in &options.changes {
-            self.protect_changes(&mut marks, &self.series[id.0].slice(inside.clone()));
+            self.protect_changes(&mut marks, window, &self.series[id.0]);
         }
         for &(upper, lower) in &options.above {
+            self.protect_changes(&mut marks, window, &self.series[upper.0]);
+            self.protect_changes(&mut marks, window, &self.series[lower.0]);
             let upper = self.series[upper.0].slice(inside.clone());
             let lower = self.series[lower.0].slice(inside.clone());
-            self.protect_changes(&mut marks, &upper);
-            self.protect_changes(&mut marks, &lower);
             marks.mark_inside(crossing_indices(&upper, &lower), Reason::Crossing);
             marks.mark_inside(peak_indices(&upper, &lower), Reason::Peak);
         }
@@ -286,9 +288,15 @@ impl<'a> Dataset<'a> {
         protected
     }
 
-    fn protect_changes(&self, marks: &mut Marks, series: &Series<'a>) {
-        if series.interpolation == Interpolation::StepAfter {
-            marks.mark_inside(change_indices(series.values), Reason::Change);
+    fn protect_changes(&self, marks: &mut Marks, window: Window, series: &Series<'a>) {
+        if series.interpolation != Interpolation::StepAfter {
+            return;
+        }
+        // The jump into the first row inside the range is drawn even when the
+        // row before it lies outside, so that pair counts. The jump past the
+        // right edge is not drawn.
+        for row in change_indices(&series.values[window.lo..window.after_in]) {
+            marks.mark(row + window.lo, Reason::Change);
         }
     }
 
