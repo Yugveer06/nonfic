@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -48,9 +48,50 @@ dataset.free();
     const required = execFileSync(process.execPath, ["check.cjs"], { cwd: consumer, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
     assert.equal(required.trim(), "3");
 
+    writeFileSync(
+      join(consumer, "check-browser-default.mjs"),
+      `import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { Dataset, init } from "./node_modules/nonfic/dist/index.js";
+
+const requested = [];
+globalThis.fetch = async (url) => {
+  requested.push(String(url));
+  return new Response(await readFile(url), { headers: { "content-type": "application/wasm" } });
+};
+
+await init();
+assert.deepEqual(requested, [new URL("./node_modules/nonfic/dist/wasm/nonfic_wasm_bg.wasm", import.meta.url).href]);
+
+const dataset = new Dataset({ x: [0, 1, 2], series: [] });
+console.log(dataset.rows);
+dataset.free();
+`,
+    );
+    const browserOutput = execFileSync(process.execPath, ["check-browser-default.mjs"], {
+      cwd: consumer,
+      encoding: "utf8",
+    });
+    assert.equal(browserOutput.trim(), "3");
+
+    const repoRoot = join(packageDir, "..", "..");
+    for (const license of ["LICENSE-MIT", "LICENSE-APACHE"]) {
+      const installed = readFileSync(join(consumer, "node_modules", "nonfic", license));
+      const rootCopy = readFileSync(join(repoRoot, license));
+      assert.deepEqual(installed, rootCopy, `${license} differs from repo root`);
+    }
+
     const files = run(["pack", "--dry-run", "--json", "--ignore-scripts"], packageDir);
     const names = JSON.parse(files)[0].files.map((file) => file.path);
-    for (const expected of ["package.json", "dist/index.js", "dist/node.js", "dist/index.d.ts", "dist/wasm/nonfic_wasm_bg.wasm"]) {
+    for (const expected of [
+      "package.json",
+      "LICENSE-MIT",
+      "LICENSE-APACHE",
+      "dist/index.js",
+      "dist/node.js",
+      "dist/index.d.ts",
+      "dist/wasm/nonfic_wasm_bg.wasm",
+    ]) {
       assert.ok(names.includes(expected), `${expected} is not in the package`);
     }
     assert.ok(names.every((name) => !name.startsWith("src/") && !name.startsWith("test/")));

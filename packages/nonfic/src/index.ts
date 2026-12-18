@@ -11,6 +11,7 @@ export * from "./api.js";
  * Calling it again returns immediately.
  */
 export async function init(input?: InitInput | Promise<InitInput>): Promise<void> {
-  await initWasm(input === undefined ? undefined : { module_or_path: input as never });
+  const resolved = await input;
+  await initWasm(resolved === undefined ? undefined : { module_or_path: resolved as never });
   state.ready = true;
 }

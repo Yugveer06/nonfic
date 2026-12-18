@@ -134,6 +134,9 @@ test("reason constants are the documented bits", () => {
 test("init is already done in Node and may be awaited any time", async () => {
   await init();
   await init();
+  await init(Promise.resolve(undefined));
+  const error = new Error("init failed");
+  await assert.rejects(init(Promise.reject(error)), (thrown) => thrown === error);
   const dataset = open({ x: [0, 1, 2], series: [] });
   assert.equal(dataset.rows, 3);
   assert.equal(dataset.seriesCount, 0);
@@ -174,6 +177,9 @@ test("bad input is named, not coerced", () => {
     });
   const series = [{ values: [1, 2, 3], interpolation: "linear" }];
 
+  rejected(() => new Dataset(null), "BadArgument");
+  rejected(() => new Dataset({ x: [0], series: null }), "BadArgument");
+  rejected(() => new Dataset({ x: [0], series: [null] }), "BadArgument", { position: 0 });
   rejected(() => new Dataset({ x: [0, null, 2], series: [] }), "BadArgument", { position: 1 });
   rejected(
     () => new Dataset({ x: [0, 1, 2], series: [{ values: [1, 2, 3], interpolation: "spline" }] }),
@@ -187,8 +193,15 @@ test("bad input is named, not coerced", () => {
   );
 
   const dataset = open({ x: [0, 1, 2], series });
+  rejected(() => dataset.sample(null), "BadArgument");
+  rejected(() => dataset.sample(5), "BadArgument");
+  rejected(() => dataset.sample([]), "BadArgument");
   rejected(() => dataset.sample({ overflow: "grow" }), "UnknownOption", { option: "overflow", value: "grow" });
   rejected(() => dataset.sample({ maxpoints: 3 }), "UnknownOption", { option: "maxpoints" });
+  rejected(() => dataset.sample({ above: Array(1) }), "BadArgument", { position: 0 });
+  const sparseAbove = [[0, 1]];
+  sparseAbove.length = 2;
+  rejected(() => dataset.sample({ above: sparseAbove }), "BadArgument", { position: 1 });
   rejected(() => dataset.sample({ above: [[0]] }), "BadArgument", { position: 0 });
   rejected(() => dataset.sample({ above: [null] }), "BadArgument", { position: 0 });
   for (const pair of [[null, 0], ["1", 0], [true, 0], [[], 0], [0, undefined], [0, 1, 2]]) {
@@ -203,6 +216,7 @@ test("bad input is named, not coerced", () => {
   rejected(() => dataset.sample({ maxPoints: 0 }), "BudgetTooSmall", { required: 2, maxPoints: 0 });
   rejected(() => dataset.sample({ changes: [5] }), "UnknownSeries", { series: 5 });
   rejected(() => dataset.sample({ above: [[0, 7]] }), "UnknownSeries", { series: 7 });
+  assert.deepEqual(Array.from(dataset.sample(undefined).indices), [0, 2]);
 });
 
 test("a failed construction frees what it built", () => {

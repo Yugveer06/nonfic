@@ -19,12 +19,12 @@
     }
   },
   "types": "./dist/index.d.ts",
-  "files": ["dist", "README.md"],
+  "files": ["dist", "README.md", "LICENSE-MIT", "LICENSE-APACHE"],
   "engines": { "node": ">=20.19" },
   "scripts": {
-    "build": "node scripts/clean.mjs && tsc -p tsconfig.json && node scripts/copy-wasm.mjs",
+    "build": "node scripts/clean.mjs && tsc -p tsconfig.json && node scripts/copy-assets.mjs",
     "typecheck": "tsc -p test/types/tsconfig.json",
-    "test": "node --test test/node-entry.test.mjs test/browser-entry.test.mjs test/fetch-entry.test.mjs test/install.test.mjs"
+    "test": "node --test test/node-entry.test.mjs test/browser-entry.test.mjs test/fetch-entry.test.mjs test/promise-entry.test.mjs test/install.test.mjs"
   },
   "devDependencies": {
     "typescript": "7.1.2"

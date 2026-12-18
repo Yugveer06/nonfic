@@ -63,6 +63,10 @@ const INTERPOLATION_CODES: Record<Interpolation, number> = { linear: 0, stepAfte
 const OPTION_NAMES = new Set(["above", "changes", "extrema", "rows", "range", "maxPoints", "overflow"]);
 const EMPTY = new Float64Array(0);
 
+function isRecord(value: unknown): boolean {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 function interpolationCode(interpolation: unknown): number {
   if (typeof interpolation === "string" && Object.hasOwn(INTERPOLATION_CODES, interpolation)) {
     return INTERPOLATION_CODES[interpolation as Interpolation];
@@ -81,8 +85,8 @@ function flattenPairs(pairs: SampleOptions["above"]): Float64Array {
     throw new NonficError("above must be an array of [upper, lower] pairs", { kind: "BadArgument" });
   }
   const flat = new Float64Array(pairs.length * 2);
-  pairs.forEach((pair, position) => {
-    const entries: unknown = pair;
+  for (let position = 0; position < pairs.length; position++) {
+    const entries: unknown = pairs[position];
     if (
       !Array.isArray(entries) ||
       entries.length !== 2 ||
@@ -96,7 +100,7 @@ function flattenPairs(pairs: SampleOptions["above"]): Float64Array {
     }
     flat[position * 2] = entries[0];
     flat[position * 2 + 1] = entries[1];
-  });
+  }
   return flat;
 }
 
@@ -131,6 +135,20 @@ export class Dataset {
         kind: "NotInitialized",
       });
     }
+    if (!isRecord(input)) {
+      throw new NonficError("input must be an object", { kind: "BadArgument" });
+    }
+    if (!Array.isArray(input.series)) {
+      throw new NonficError("series must be an array", { kind: "BadArgument" });
+    }
+    for (let position = 0; position < input.series.length; position++) {
+      if (!isRecord(input.series[position])) {
+        throw new NonficError("each series must be an object", {
+          kind: "BadArgument",
+          position,
+        });
+      }
+    }
     let builder: DatasetBuilder | undefined;
     try {
       builder = new DatasetBuilder(input.x);
@@ -159,6 +177,9 @@ export class Dataset {
   /** Selects the rows to draw, the same for every series. */
   sample(options: SampleOptions = {}): Selection {
     const inner = this.#alive();
+    if (!isRecord(options)) {
+      throw new NonficError("options must be an object", { kind: "BadArgument" });
+    }
     const expand = expandFrom(options);
     try {
       return inner.sample(

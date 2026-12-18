@@ -9,4 +9,6 @@ initSync({ module: readFileSync(new URL("./wasm/nonfic_wasm_bg.wasm", import.met
 state.ready = true;
 
 /** Node loads the module when this package is imported, so there is nothing left to do. */
-export async function init(_input?: InitInput | Promise<InitInput>): Promise<void> {}
+export async function init(input?: InitInput | Promise<InitInput>): Promise<void> {
+  await input;
+}
