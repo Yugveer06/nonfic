@@ -17,6 +17,7 @@ run() {
 }
 
 run bash scripts/lib/release-notes.test.sh
+run bash scripts/lib/build-wasm.test.sh
 run cargo fmt --all --check
 run cargo clippy --workspace --all-targets $locked -- -D warnings
 run cargo test --workspace $locked
