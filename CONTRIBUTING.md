@@ -38,13 +38,23 @@ CI runs the same script: formatting, Clippy, tests, docs, a `wasm32-unknown-unkn
 Which row indices nonfic selects is part of its contract. If your change alters the selected indices for any existing test or fixture, update the expected output in the same PR and say why in a release note:
 
 - If the change restores a documented guarantee, such as keeping a protected event the old code dropped, write a `Fixed …` note that names the guarantee. It can ship in a patch release.
-- If it changes which fill points are chosen, start the note with `Output:`. The [versioning policy](README.md#versioning) keeps these changes out of patch releases.
+- If it changes which fill points are chosen, start the note with `Output:`. The [versioning policy](#versioning) keeps these changes out of patch releases.
 
 ## Design rules
 
 - The core crate has no runtime dependencies and no `unsafe` code.
 - Public enums and option, result and statistics structs are `#[non_exhaustive]`, so adding a variant or field is not a breaking change.
 - Results must be identical on every platform, including Wasm. Don't iterate hash maps for output, and stick to basic IEEE operations (`+ - * /`, comparisons, `sqrt`) in anything that decides selection.
+
+## Versioning
+
+The Rust crate and the npm package always share one version. nonfic follows [Semantic Versioning](https://semver.org), and which indices it selects is part of the contract:
+
+- **Breaking changes** need a new major version, or a new minor version before 1.0. They include incompatible API changes and changes to guaranteed output, such as which events are protected, documented tie rules, ordering, or overflow behavior.
+- **Minor releases** may also choose different fill points for the same input and options, or raise the minimum supported Rust version.
+- **Patch releases** never change the selected indices, except to fix a violation of a documented guarantee. Before 1.0 they may add new API.
+- Within one version, the same input and options give the same indices on every platform, native and Wasm.
+- A broken release is yanked from crates.io and deprecated on npm once a fix is out.
 
 ## License
 

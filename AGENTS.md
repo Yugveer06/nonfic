@@ -13,7 +13,7 @@ If `AGENTS.local.md` exists beside this file, read it before starting work. Keep
 * Select one sorted, duplicate-free list of original row indices for all synchronized columns. Sampling columns independently can invent a crossing.
 * Count a protected row once against the budget, even when several events need it. Preserve all reasons for keeping it.
 * Keep selection identical on native targets and Wasm. Make ties explicit, avoid hash iteration order and follow the floating-point rules in [CONTRIBUTING.md](CONTRIBUTING.md#design-rules).
-* Treat the selected indices as public API. Check [versioning](README.md#versioning) before changing them.
+* Treat the selected indices as public API. Check [versioning](CONTRIBUTING.md#versioning) before changing them.
 
 # Tests and pull requests
 
