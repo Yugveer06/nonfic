@@ -14,7 +14,8 @@ if [[ $# -ne 2 || ( "$target" != "nodejs" && "$target" != "web" ) || -z "$out_di
   echo "usage: build-wasm.sh <nodejs|web> <output-dir>" >&2
   exit 2
 fi
-locked=${CI:+--locked}
+locked=()
+[[ -n ${CI:-} ]] && locked=(--locked)
 
 source scripts/lib/wasm-bindgen.sh
 rm -rf \
@@ -24,6 +25,6 @@ rm -rf \
   "$out_dir/nonfic_wasm_bg.wasm.d.ts" \
   "$out_dir"/snippets/nonfic-wasm-* \
   target/wasm32-unknown-unknown/release/nonfic_wasm.wasm
-cargo build -p nonfic-wasm --lib --release --target wasm32-unknown-unknown --target-dir target $locked
+cargo build -p nonfic-wasm --lib --release --target wasm32-unknown-unknown --target-dir target "${locked[@]}"
 cli=$(wasm_bindgen_cli)
 "$cli" --target "$target" --out-dir "$out_dir" target/wasm32-unknown-unknown/release/nonfic_wasm.wasm

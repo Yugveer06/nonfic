@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # Prints the path of the wasm-bindgen CLI that matches the `wasm-bindgen` crate
 # in Cargo.lock, downloading the prebuilt release into target/ on first use.
 # The CLI and the crate must have the same version, so the lockfile is the

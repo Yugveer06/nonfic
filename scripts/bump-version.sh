@@ -115,11 +115,11 @@ if [[ -n "$base" ]]; then
   [[ $(printf '%s\n' "$base" "$next" | sort -V | tail -n1) == "$next" && "$next" != "$base" ]] ||
     die "v$next is not newer than $last_tag"
   if [[ $nmajor == "$bmajor" && $nminor == "$bminor" ]]; then
-    kind=patch
+    kind="patch"
   elif [[ $nmajor == "$bmajor" ]]; then
-    kind=minor
+    kind="minor"
   else
-    kind=major
+    kind="major"
   fi
   if ((${#breaking[@]})) && [[ $kind == patch || ($kind == minor && $bmajor -ge 1) ]]; then
     die "Breaking notes since $last_tag need a $([[ $bmajor -ge 1 ]] && echo major || echo minor) release"

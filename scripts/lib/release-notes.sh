@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # Shared by the PR check and the version bump, so both read notes the same way.
 #
 # Notes are the bullets of the last "Release Notes:" section. A wrapped bullet is
