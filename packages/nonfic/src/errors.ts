@@ -50,7 +50,13 @@ export function fromWasm(thrown: unknown): unknown {
   if (!(thrown instanceof Error) || thrown.name !== "NonficError" || "details" in thrown) {
     return thrown;
   }
-  const { kind, name: _name, message: _message, stack: _stack, ...fields } = thrown as Error & {
+  const {
+    kind,
+    name: _name,
+    message: _message,
+    stack: _stack,
+    ...fields
+  } = thrown as Error & {
     kind?: string;
     [field: string]: unknown;
   };

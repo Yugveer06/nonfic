@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -8,8 +8,7 @@ import { fileURLToPath } from "node:url";
 
 const packageDir = fileURLToPath(new URL("..", import.meta.url));
 const npm = process.platform === "win32" ? "npm.cmd" : "npm";
-const run = (args, cwd) =>
-  execFileSync(npm, args, { cwd, encoding: "utf8", shell: process.platform === "win32" });
+const run = (args, cwd) => execFileSync(npm, args, { cwd, encoding: "utf8", shell: process.platform === "win32" });
 
 test("the packed tarball installs and runs from a clean directory", () => {
   const scratch = mkdtempSync(join(tmpdir(), "nonfic-install-"));
@@ -45,7 +44,11 @@ console.log(dataset.rows);
 dataset.free();
 `,
     );
-    const required = execFileSync(process.execPath, ["check.cjs"], { cwd: consumer, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+    const required = execFileSync(process.execPath, ["check.cjs"], {
+      cwd: consumer,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    });
     assert.equal(required.trim(), "3");
 
     writeFileSync(

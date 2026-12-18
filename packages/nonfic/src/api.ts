@@ -1,4 +1,3 @@
-export { Dataset } from "./dataset.js";
 export type {
   DatasetInput,
   Interpolation,
@@ -7,10 +6,11 @@ export type {
   Selection,
   Series,
 } from "./dataset.js";
-export { NonficError, isNonficError } from "./errors.js";
+export { Dataset } from "./dataset.js";
 export type { NonficErrorDetails, NonficErrorKind } from "./errors.js";
-export { Reason, hasReason, reasonNames } from "./reasons.js";
+export { isNonficError, NonficError } from "./errors.js";
 export type { ReasonName } from "./reasons.js";
+export { hasReason, Reason, reasonNames } from "./reasons.js";
 
 /**
  * Where to load the WebAssembly module from: a URL or path, a `fetch`

@@ -5,7 +5,7 @@ import { test } from "node:test";
 import vm from "node:vm";
 
 const require = createRequire(import.meta.url);
-const { Dataset, DatasetBuilder } = require("../../../target/nonfic-wasm-node/nonfic_wasm.js");
+const { DatasetBuilder } = require("../../../target/nonfic-wasm-node/nonfic_wasm.js");
 const cases = JSON.parse(readFileSync(new URL("./fixtures/parity.json", import.meta.url), "utf8"));
 
 // Written out here, apart from the Rust code, because callers depend on these
@@ -33,10 +33,7 @@ function bits(names) {
 function build(fixture) {
   const builder = new DatasetBuilder(new Float64Array(fixture.x));
   for (const { values, interpolation } of fixture.series) {
-    builder.addSeries(
-      new Float64Array(values.map((value) => value ?? NaN)),
-      INTERPOLATION[interpolation],
-    );
+    builder.addSeries(new Float64Array(values.map((value) => value ?? NaN)), INTERPOLATION[interpolation]);
   }
   return builder.build();
 }
@@ -230,7 +227,13 @@ test("entries that are not numbers are rejected instead of coerced", () => {
 
   const builder = new DatasetBuilder([0, 1, 2]);
   try {
-    for (const column of [[5, null, 5], [5, undefined, 5], [5, "5", 5], [5, true, 5], [5, , 5]]) {
+    for (const column of [
+      [5, null, 5],
+      [5, undefined, 5],
+      [5, "5", 5],
+      [5, true, 5],
+      Object.assign(Array(3), { 0: 5, 2: 5 }),
+    ]) {
       assert.throws(
         () => builder.addSeries(column, 0),
         (thrown) => thrown.kind === "BadArgument" && thrown.position === 1,
@@ -250,8 +253,18 @@ test("entries that are not numbers are rejected instead of coerced", () => {
   const dataset = small((builder) => builder.addSeries([1, 3, 3, 3, 1], 0));
   try {
     const call = (overrides) => {
-      const args = { above: [], changes: [], extrema: [], rows: [], range: [], maxPoints: undefined, expand: false, ...overrides };
-      return () => dataset.sample(args.above, args.changes, args.extrema, args.rows, args.range, args.maxPoints, args.expand);
+      const args = {
+        above: [],
+        changes: [],
+        extrema: [],
+        rows: [],
+        range: [],
+        maxPoints: undefined,
+        expand: false,
+        ...overrides,
+      };
+      return () =>
+        dataset.sample(args.above, args.changes, args.extrema, args.rows, args.range, args.maxPoints, args.expand);
     };
     rejected(call({ rows: [null] }), "rows");
     rejected(call({ changes: ["0"] }), "changes");

@@ -1,13 +1,4 @@
-import {
-  Dataset,
-  NonficError,
-  Reason,
-  hasReason,
-  init,
-  isNonficError,
-  reasonNames,
-  type Selection,
-} from "nonfic";
+import { Dataset, hasReason, init, isNonficError, NonficError, Reason, reasonNames, type Selection } from "nonfic";
 
 await init();
 

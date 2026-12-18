@@ -14,7 +14,7 @@ Run the checks before you push:
 bash scripts/check.sh
 ```
 
-CI runs the same script: formatting, Clippy, tests, docs, a `wasm32-unknown-unknown` build with tests of the Wasm bindings and the npm package in Node, and a build with the minimum supported Rust version (`rust-version` in `Cargo.toml`). On Windows, run it from Git Bash.
+CI runs the same script: formatting, Clippy, tests, docs, a `wasm32-unknown-unknown` build with tests of the Wasm bindings and the npm package in Node, and a build with the minimum supported Rust version (`rust-version` in `Cargo.toml`). On Windows, run it from Git Bash. Run `packages/nonfic/node_modules/.bin/biome check --write .` to fix formatting.
 
 ## Pull requests
 

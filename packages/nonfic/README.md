@@ -33,15 +33,15 @@ The dataset copies its columns into WebAssembly memory once, so repeated `sample
 
 Series are referred to by their position in `series`.
 
-| Option      | Keeps                                                                          |
-| ----------- | ------------------------------------------------------------------------------ |
+| Option      | Keeps                                                                                                  |
+| ----------- | ------------------------------------------------------------------------------------------------------ |
 | `above`     | `[upper, lower]` pairs: every stretch where `upper` is above `lower`, with its x range and largest gap |
-| `changes`   | both rows around every change in a `stepAfter` series                          |
-| `extrema`   | the lowest and highest value of a series                                       |
-| `rows`      | row indices you name                                                           |
-| `range`     | `[start, end]`: only sample the rows inside, plus the neighbor outside each edge |
-| `maxPoints` | an upper limit on the rows returned; without it only the rows that must be kept |
-| `overflow`  | `"error"` (default) or `"expand"` when the rows that must be kept exceed `maxPoints` |
+| `changes`   | both rows around every change in a `stepAfter` series                                                  |
+| `extrema`   | the lowest and highest value of a series                                                               |
+| `rows`      | row indices you name                                                                                   |
+| `range`     | `[start, end]`: only sample the rows inside, plus the neighbor outside each edge                       |
+| `maxPoints` | an upper limit on the rows returned; without it only the rows that must be kept                        |
+| `overflow`  | `"error"` (default) or `"expand"` when the rows that must be kept exceed `maxPoints`                   |
 
 The first and last row of the range and the rows around every run of missing values are always kept. `reasons` has one entry per index, a set of `Reason` bits for every reason that row is kept; use `reasonNames(mask)` or `hasReason(mask, Reason.Peak)`.
 

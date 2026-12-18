@@ -63,7 +63,7 @@ for (const size of SIZES) {
       builder.addSeries(data.limit, 1);
       return builder.build();
     };
-    let dataset = build();
+    const dataset = build();
     const repeats = size >= 500_000 ? 7 : 15;
     const record = { rows: size, shape };
     if (shape === "noisy") {
@@ -89,5 +89,7 @@ for (const size of SIZES) {
 const fmt = (value) => (value === undefined ? "" : value.toFixed(3));
 console.log("rows\tshape\tkept\tprotected\tconstruct_ms\tsample_ms\tviewport_ms");
 for (const r of rows) {
-  console.log([r.rows, r.shape, r.kept, r.protected, fmt(r.construct_ms), fmt(r.sample_ms), fmt(r.viewport_ms)].join("\t"));
+  console.log(
+    [r.rows, r.shape, r.kept, r.protected, fmt(r.construct_ms), fmt(r.sample_ms), fmt(r.viewport_ms)].join("\t"),
+  );
 }

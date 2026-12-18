@@ -39,6 +39,7 @@ package_version=$(node -p "require('./packages/nonfic/package.json').version")
 }
 run bash scripts/build-wasm.sh web packages/nonfic/src/wasm
 run npm ci --ignore-scripts --no-audit --no-fund --prefix packages/nonfic
+run packages/nonfic/node_modules/.bin/biome ci .
 run npm run build --prefix packages/nonfic
 run npm run typecheck --prefix packages/nonfic
 run npm test --prefix packages/nonfic

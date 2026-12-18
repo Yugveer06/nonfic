@@ -1,16 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { after, test } from "node:test";
+import { Dataset, hasReason, init, isNonficError, NonficError, Reason, reasonNames } from "nonfic";
 import { initSync } from "../dist/wasm/nonfic_wasm.js";
-import {
-  Dataset,
-  NonficError,
-  Reason,
-  hasReason,
-  init,
-  isNonficError,
-  reasonNames,
-} from "nonfic";
 
 const opened = [];
 const open = (input) => {
@@ -18,7 +10,11 @@ const open = (input) => {
   opened.push(dataset);
   return dataset;
 };
-after(() => opened.forEach((dataset) => dataset.free()));
+after(() => {
+  for (const dataset of opened) {
+    dataset.free();
+  }
+});
 
 const cases = JSON.parse(
   readFileSync(new URL("../../../crates/nonfic-wasm/tests/fixtures/parity.json", import.meta.url), "utf8"),
@@ -156,7 +152,10 @@ test("a dataset can be disposed with Symbol.dispose", () => {
   assert.equal(typeof Symbol.dispose, "symbol");
   const dataset = new Dataset({ x: [0, 1], series: [] });
   dataset[Symbol.dispose]();
-  assert.throws(() => dataset.rows, (thrown) => isNonficError(thrown) && thrown.kind === "Freed");
+  assert.throws(
+    () => dataset.rows,
+    (thrown) => isNonficError(thrown) && thrown.kind === "Freed",
+  );
 });
 
 test("a freed dataset says so", () => {
@@ -204,10 +203,27 @@ test("bad input is named, not coerced", () => {
   rejected(() => dataset.sample({ above: sparseAbove }), "BadArgument", { position: 1 });
   rejected(() => dataset.sample({ above: [[0]] }), "BadArgument", { position: 0 });
   rejected(() => dataset.sample({ above: [null] }), "BadArgument", { position: 0 });
-  for (const pair of [[null, 0], ["1", 0], [true, 0], [[], 0], [0, undefined], [0, 1, 2]]) {
+  for (const pair of [
+    [null, 0],
+    ["1", 0],
+    [true, 0],
+    [[], 0],
+    [0, undefined],
+    [0, 1, 2],
+  ]) {
     rejected(() => dataset.sample({ above: [pair] }), "BadArgument", { position: 0 });
   }
-  rejected(() => dataset.sample({ above: [[0, 1], ["0", 1]] }), "BadArgument", { position: 1 });
+  rejected(
+    () =>
+      dataset.sample({
+        above: [
+          [0, 1],
+          ["0", 1],
+        ],
+      }),
+    "BadArgument",
+    { position: 1 },
+  );
   rejected(() => dataset.sample({ above: "01" }), "BadArgument");
   rejected(() => dataset.sample({ above: { length: 1, 0: [0, 1] } }), "BadArgument");
   rejected(() => dataset.sample({ rows: [4294967296] }), "NotAnInteger", { value: 4294967296, position: 0 });

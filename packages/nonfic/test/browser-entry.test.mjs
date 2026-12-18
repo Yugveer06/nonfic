@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { after, test } from "node:test";
-import { Dataset, NonficError, init, isNonficError } from "../dist/index.js";
+import { Dataset, init, isNonficError, NonficError } from "../dist/index.js";
 
 const opened = [];
 const open = (input) => {
@@ -9,7 +9,11 @@ const open = (input) => {
   opened.push(dataset);
   return dataset;
 };
-after(() => opened.forEach((dataset) => dataset.free()));
+after(() => {
+  for (const dataset of opened) {
+    dataset.free();
+  }
+});
 
 const wasmUrl = new URL("../dist/wasm/nonfic_wasm_bg.wasm", import.meta.url);
 

@@ -1,4 +1,4 @@
-import { NonficError, fromWasm } from "./errors.js";
+import { fromWasm, NonficError } from "./errors.js";
 import { state } from "./state.js";
 import { DatasetBuilder, type Dataset as WasmDataset } from "./wasm/nonfic_wasm.js";
 
