@@ -1,0 +1,96 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource-variable/roboto-mono";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-sans: "Roboto Mono Variable", ui-monospace, monospace;
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --color-first: var(--line-first);
+  --color-second: var(--line-second);
+  --color-tied: var(--line-tied);
+  --color-lost: var(--lost);
+  --color-invented: var(--invented);
+  --radius-sm: 2px;
+  --radius-md: 3px;
+  --radius-lg: 6px;
+}
+
+:root {
+  color-scheme: light;
+  --background: #e5e9f0;
+  --foreground: #3b4252;
+  --card: #d8dee9;
+  --card-foreground: #3b4252;
+  --popover: #d8dee9;
+  --popover-foreground: #3b4252;
+  --primary: #5b6579;
+  --primary-foreground: #eceff4;
+  --muted: #c8d0de;
+  --muted-foreground: #5a6376;
+  --accent: #c8d0de;
+  --accent-foreground: #2e3440;
+  --border: #c8d0de;
+  --input: #e9edf3;
+  --ring: #5e81ac;
+  --grid: #d8dee8;
+  --line-first: #12809f;
+  --line-second: #6d778b;
+  --line-data: #b3bccb;
+  --line-tied: #8fb9c6;
+  --lost: #966800;
+  --invented: #b8285a;
+  --fine: #4c7634;
+}
+
+.dark {
+  color-scheme: dark;
+  --background: #272b35;
+  --foreground: #cdd4e0;
+  --card: #303643;
+  --card-foreground: #cdd4e0;
+  --popover: #3b4252;
+  --popover-foreground: #cdd4e0;
+  --primary: #a9b1c1;
+  --primary-foreground: #272b35;
+  --muted: #3b4252;
+  --muted-foreground: #98a2b4;
+  --accent: #4c566a;
+  --accent-foreground: #eceff4;
+  --border: #3b4252;
+  --input: #252932;
+  --ring: #88c0d0;
+  --grid: #303541;
+  --line-first: #88c0d0;
+  --line-second: #a2abbc;
+  --line-data: #505a6d;
+  --line-tied: #56798a;
+  --lost: #ebcb8b;
+  --invented: #dc6b76;
+  --fine: #a3be8c;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background font-sans text-xs text-foreground;
+  }
+}

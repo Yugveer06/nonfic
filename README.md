@@ -1,12 +1,16 @@
 # nonfic
 
-Downsample synchronized time series for charts while preserving the relationships you specify.
+Downsample multi-series charts without inventing false crossings or dropping brief events.
+
+![Standard per-series downsampling (LTTB) inventing false line crossings compared with nonfic keeping both series truthful](https://raw.githubusercontent.com/Yugveer06/nonfic/main/assets/nonfic-banner.gif)
 
 > **Early development.** Nothing is released yet and the API will change.
 
-Reducing each chart series on its own can make two lines cross that never did, or drop a brief event such as a threshold violation. For example, given `a = [0, 6, 1, 9, 9]` and `b = [3, 8, 3, 11, 11]` at `x = [0, 1, 2, 3, 4]`, `a` stays below `b` at every row, yet keeping rows `[0, 1, 4]` for `a` and `[0, 2, 4]` for `b` draws `a = 6` above `b = 3` at `x = 1`.
+Most downsamplers thin each line on its own. On a chart with two or more lines—like speed and a speed limit, or two metrics that stay apart—picking different points for each line can make them cross when they never did, or erase a brief spike above a threshold.
 
-nonfic picks one sorted, duplicate-free set of original row indices shared by all series, keeps the events you mark important, and tells you when the point budget is too small. You keep your own timestamps, payloads and renderer.
+**nonfic** picks one shared list of row indices for every line on your chart. You tell it which relationships and events matter, and it keeps them intact within your point budget—or tells you when the budget is too small. You bring your own timestamps, data structures, and chart library.
+
+Available for **Rust** (`crates/nonfic`) and **JavaScript / TypeScript via WebAssembly** ([`packages/nonfic`](packages/nonfic/README.md)).
 
 ## Usage
 
@@ -27,25 +31,25 @@ let selection = data
 assert_eq!(selection.indices, [0, 2, 3, 4, 6]);
 ```
 
-Here nonfic keeps the endpoints (`0`, `6`) and the stretch where `speed` rises above `limit` (`2`, `3`, `4`), using the same row indices for every series. `selection.reasons` records why each row was kept, `selection.protected` counts rows kept for a reason other than spare budget, and `selection.budget_exceeded` reports whether they outgrew `max_points`.
+Here `nonfic` keeps the start and end (`0`, `6`) plus the stretch where `speed` rises above `limit` (`2`, `3`, `4`), using the same rows for every series. `selection.reasons` explains why each row was kept, `selection.protected` counts the required rows, and `selection.budget_exceeded` reports whether they outgrew `max_points`.
 
 ## What it keeps
 
-- **Always:** the first and last row of the active range, plus the rows around every run of missing values (last row before, first missing row, first row after).
-- **`preserve_above(upper, lower)`:** every stretch where `upper` is strictly above `lower`, keeping its x range and largest gap. Looks one way only; swap the arguments for the other direction.
-- **`preserve_changes(series)`:** both rows around every change in a `StepAfter` series.
-- **`preserve_extrema(series)`:** the lowest and highest value of a series.
-- **`preserve_rows(rows)`:** original row indices you name when they lie in the active range.
-- **`x_range(start, end)`:** rows inside `[start, end]`, plus the outside neighbor of any segment crossing an edge.
+- **Always:** the first and last row in view, plus the rows around every gap of missing values (the last valid row before, the first missing row, and the first valid row after).
+- **`preserve_above(upper, lower)`:** every stretch where `upper` goes above `lower`, keeping where it starts, peaks, and ends. Checked one way; swap the arguments to check both directions.
+- **`preserve_changes(series)`:** both rows around every step change in a `StepAfter` series.
+- **`preserve_extrema(series)`:** the lowest and highest point of a series.
+- **`preserve_rows(rows)`:** specific row indices you want to keep whenever they fall inside the active range.
+- **`x_range(start, end)`:** zoom into `[start, end]`, keeping the rows inside plus the immediate neighbor outside each edge so lines enter and exit cleanly.
 
-**Point budget:** `max_points` sets an upper limit (omit it to keep only protected rows). Each protected row counts once, even when several rules need it, and keeps all of its reasons in `selection.reasons`. If protected rows exceed `max_points`, `Overflow::Error` (the default) fails with the required count, while `Overflow::Expand` keeps them all and sets `selection.budget_exceeded`. A range that fits `max_points` is kept whole. Otherwise spare budget goes to the minimum and maximum of each series in equal-width x buckets, and when it can't cover every series, series take slots in the order you added them.
+**Point budget:** Set `max_points` to cap how many rows come back (omit it to return only the required rows). A row needed by multiple rules is counted once and keeps every reason in `selection.reasons`. If the required rows exceed `max_points`, `Overflow::Error` (default) returns an error with the minimum count needed, while `Overflow::Expand` keeps them all and sets `selection.budget_exceeded`. When spare budget remains, it fills in the min and max of each series across equal-width x buckets, cycling through series in the order you added them.
 
 ## What your data and chart must do
 
-- **x values:** finite and strictly increasing. Repeated x values are rejected on purpose because a chart cannot draw two values at one x; merge repeated rows or nudge their x first.
-- **Series values:** `f64`, where `NaN` marks a missing value and infinity is rejected. Convert sentinel values such as `0` or `-1` to `NaN` yourself.
-- **Interpolation:** declare each series as `Linear` or `StepAfter`, and draw it that way.
-- **Renderer:** the guarantees hold only if the chart breaks lines at missing values instead of connecting across them, draws only the selected rows, puts compared series on one linear y axis, and applies no further decimation.
+- **x values:** finite and strictly increasing. Duplicate x values are rejected—merge or nudge them first.
+- **Series values:** `f64`, with `NaN` for missing values (infinity is rejected). Convert sentinel values like `0` or `-1` to `NaN` yourself.
+- **Line style:** declare each series as `Linear` or `StepAfter`, and render it the same way.
+- **Renderer:** the guarantees hold when your chart breaks lines across missing values, plots only the selected rows, shares one linear y axis for compared series, and disables any extra built-in decimation.
 
 ## Versioning
 
