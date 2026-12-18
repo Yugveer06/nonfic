@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # Prints a string value from a root Cargo.toml read on stdin, such as
 # `manifest_value rust-version < Cargo.toml`. Spacing around "=" may vary.
 manifest_value() {

@@ -6,7 +6,7 @@ For anything bigger than a bug fix, open an issue first so we agree on the behav
 
 ## Development
 
-Install Rust with [rustup](https://rustup.rs). `rust-toolchain.toml` selects the version for you. The check script also needs a recent [Node.js](https://nodejs.org) with npm (tested with 22), `curl` and `tar`, because it tests the WebAssembly build and the npm package in `packages/nonfic` and downloads the matching `wasm-bindgen` CLI into `target/`.
+Install Rust with [rustup](https://rustup.rs). `rust-toolchain.toml` selects the version for you. The check script also needs a recent [Node.js](https://nodejs.org) with npm (tested with 22), `curl` and `tar`, because it tests the WebAssembly build and the npm package in `packages/nonfic` and downloads the matching `wasm-bindgen` CLI into `target/`. ShellCheck is required (`winget install koalaman.shellcheck` on Windows; preinstalled on GitHub's Ubuntu runners).
 
 Run the checks before you push:
 

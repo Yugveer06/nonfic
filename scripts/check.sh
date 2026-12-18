@@ -8,7 +8,8 @@ source scripts/lib/manifest.sh
 msrv=$(manifest_value rust-version < Cargo.toml)
 : "${msrv:?rust-version not found in Cargo.toml}"
 # CI must use the committed lockfile; locally, Cargo may update it.
-locked=${CI:+--locked}
+locked=()
+[[ -n ${CI:-} ]] && locked=(--locked)
 export RUSTDOCFLAGS="-D warnings"
 
 run() {
@@ -16,13 +17,17 @@ run() {
   "$@"
 }
 
+command -v shellcheck >/dev/null || { echo "shellcheck is required to lint shell scripts" >&2; exit 1; }
+run shellcheck --version
+run shellcheck scripts/*.sh scripts/lib/*.sh
+
 run bash scripts/lib/release-notes.test.sh
 run bash scripts/lib/build-wasm.test.sh
 run cargo fmt --all --check
-run cargo clippy --workspace --all-targets $locked -- -D warnings
-run cargo test --workspace $locked
-run cargo doc --workspace --no-deps $locked
-run cargo check -p nonfic --lib --target wasm32-unknown-unknown $locked
+run cargo clippy --workspace --all-targets "${locked[@]}" -- -D warnings
+run cargo test --workspace "${locked[@]}"
+run cargo doc --workspace --no-deps "${locked[@]}"
+run cargo check -p nonfic --lib --target wasm32-unknown-unknown "${locked[@]}"
 
 # The Wasm build and the npm package are tested on the exact binaries they
 # ship. None of the tools is optional, so a missing one fails instead of
@@ -47,4 +52,4 @@ run npm test --prefix packages/nonfic
 if ! rustup run "$msrv" rustc --version >/dev/null 2>&1; then
   run rustup toolchain install "$msrv" --profile minimal --no-self-update
 fi
-run cargo "+$msrv" check -p nonfic --lib $locked
+run cargo "+$msrv" check -p nonfic --lib "${locked[@]}"
