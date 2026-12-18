@@ -4,6 +4,8 @@ Downsample multi-series charts without inventing false crossings or dropping bri
 
 ![Standard per-series downsampling (LTTB) inventing false line crossings compared with nonfic keeping both series truthful](https://raw.githubusercontent.com/Yugveer06/nonfic/main/assets/nonfic-banner.gif)
 
+**[Try it in the playground](https://yugveer.me/nonfic/)**
+
 > **Early development.** Nothing is released yet and the API will change.
 
 Most downsamplers thin each line on its own. On a chart with two or more lines—like speed and a speed limit, or two metrics that stay apart—picking different points for each line can make them cross when they never did, or erase a brief spike above a threshold.

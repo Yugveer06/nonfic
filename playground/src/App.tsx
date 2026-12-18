@@ -114,7 +114,14 @@ export function App() {
 
       <aside className="m-3 self-start overflow-hidden rounded-lg bg-card max-md:self-stretch md:max-h-[calc(100dvh-1.5rem)] md:w-72 md:shrink-0 md:overflow-y-auto">
         <header className="flex h-8 items-center justify-between pr-1.5 pl-3">
-          <h1 className="font-semibold">nonfic</h1>
+          <h1 className="font-semibold">
+            <a
+              href="https://github.com/Yugveer06/nonfic"
+              className="rounded-sm underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/60"
+            >
+              nonfic
+            </a>
+          </h1>
           <button
             type="button"
             aria-label="Toggle dark mode"
