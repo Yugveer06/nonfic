@@ -6,7 +6,7 @@ For anything bigger than a bug fix, open an issue first so we agree on the behav
 
 ## Development
 
-Install Rust with [rustup](https://rustup.rs). `rust-toolchain.toml` selects the version for you. The check script also needs a recent [Node.js](https://nodejs.org) (tested with 22), `curl` and `tar`, because it tests the WebAssembly build and downloads the matching `wasm-bindgen` CLI into `target/`.
+Install Rust with [rustup](https://rustup.rs). `rust-toolchain.toml` selects the version for you. The check script also needs a recent [Node.js](https://nodejs.org) with npm (tested with 22), `curl` and `tar`, because it tests the WebAssembly build and the npm package in `packages/nonfic` and downloads the matching `wasm-bindgen` CLI into `target/`.
 
 Run the checks before you push:
 
@@ -14,7 +14,7 @@ Run the checks before you push:
 bash scripts/check.sh
 ```
 
-CI runs the same script: formatting, Clippy, tests, docs, a `wasm32-unknown-unknown` build with tests of the Wasm bindings in Node, and a build with the minimum supported Rust version (`rust-version` in `Cargo.toml`). On Windows, run it from Git Bash.
+CI runs the same script: formatting, Clippy, tests, docs, a `wasm32-unknown-unknown` build with tests of the Wasm bindings and the npm package in Node, and a build with the minimum supported Rust version (`rust-version` in `Cargo.toml`). On Windows, run it from Git Bash. Run `packages/nonfic/node_modules/.bin/biome check --write .` to fix formatting.
 
 ## Pull requests
 

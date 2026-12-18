@@ -18,3 +18,12 @@ updates:
         patterns: ["*"]
     commit-message:
       prefix: deps
+  - package-ecosystem: npm
+    directory: /packages/nonfic
+    schedule:
+      interval: monthly
+    groups:
+      npm:
+        patterns: ["*"]
+    commit-message:
+      prefix: deps

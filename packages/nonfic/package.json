@@ -1,0 +1,48 @@
+{
+  "name": "nonfic",
+  "version": "0.1.0",
+  "description": "Downsample synchronized time series for charts while preserving the relationships you specify.",
+  "keywords": [
+    "downsampling",
+    "time-series",
+    "charts",
+    "decimation",
+    "wasm"
+  ],
+  "license": "MIT OR Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Yugveer06/nonfic.git",
+    "directory": "packages/nonfic"
+  },
+  "type": "module",
+  "sideEffects": [
+    "./dist/node.js"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "node": "./dist/node.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE-MIT",
+    "LICENSE-APACHE"
+  ],
+  "engines": {
+    "node": ">=20.19"
+  },
+  "scripts": {
+    "build": "node scripts/clean.mjs && tsc -p tsconfig.json && node scripts/copy-assets.mjs",
+    "typecheck": "tsc -p test/types/tsconfig.json",
+    "test": "node --test test/node-entry.test.mjs test/browser-entry.test.mjs test/fetch-entry.test.mjs test/promise-entry.test.mjs test/install.test.mjs"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.11",
+    "typescript": "7.1.2"
+  }
+}
