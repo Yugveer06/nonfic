@@ -70,7 +70,7 @@ try {
 
 ## Loading the WebAssembly module
 
-In Node the module loads when the package is imported. Elsewhere, `await init()` fetches it from next to the package, which Vite and other bundlers that understand `new URL(..., import.meta.url)` handle for you. If you serve it yourself, pass a URL, bytes, a `fetch` `Response` or a compiled `WebAssembly.Module` to `init`. Calling `init` again returns immediately.
+In Node the module loads when the package is imported. Elsewhere, `await init()` fetches it from next to the package, which Vite and other bundlers that understand `new URL(..., import.meta.url)` handle for you. If you serve it yourself, pass a URL, bytes, a `fetch` `Response` or a compiled `WebAssembly.Module` to `init`. The module loads once and later inputs are ignored, but each call still waits for a promise you pass and rejects if it rejects.
 
 With Vite 7 (seen in 7.3.8; Vite 8.4.4 works with defaults), dev pre-bundling moves the package so the default `init()` receives HTML instead of the Wasm file. Exclude the package in `vite.config`:
 

@@ -133,9 +133,26 @@ test("init is already done in Node and may be awaited any time", async () => {
   await init(Promise.resolve(undefined));
   const error = new Error("init failed");
   await assert.rejects(init(Promise.reject(error)), (thrown) => thrown === error);
+
+  let resolvePending;
+  const pending = new Promise((resolve) => {
+    resolvePending = resolve;
+  });
+  let settled = false;
+  const initPromise = init(pending).then(() => {
+    settled = true;
+  });
+
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(settled, false);
+
   const dataset = open({ x: [0, 1, 2], series: [] });
   assert.equal(dataset.rows, 3);
   assert.equal(dataset.seriesCount, 0);
+
+  resolvePending(undefined);
+  await initPromise;
+  assert.equal(settled, true);
 });
 
 test("the selection is the Wasm result, not a copy", () => {

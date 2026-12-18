@@ -28,3 +28,32 @@ test("init rejects when given a rejected promise and loads from a promised URL",
     server.close();
   }
 });
+
+test("after load, init awaits any promise passed to it while Dataset works", async () => {
+  await init(readFile(new URL("../dist/wasm/nonfic_wasm_bg.wasm", import.meta.url)));
+
+  let resolvePending;
+  const pending = new Promise((resolve) => {
+    resolvePending = resolve;
+  });
+  let settled = false;
+  const initPromise = init(pending).then(() => {
+    settled = true;
+  });
+
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(settled, false);
+
+  const dataset = new Dataset({ x: [0, 1, 2], series: [{ values: [1, 3, 2], interpolation: "linear" }] });
+  const selection = dataset.sample({ extrema: [0] });
+  assert.deepEqual(Array.from(selection.indices), [0, 1, 2]);
+  dataset.free();
+
+  resolvePending(new Uint8Array());
+  await initPromise;
+  assert.equal(settled, true);
+
+  const error = new Error("post-init failed");
+  await assert.rejects(init(Promise.reject(error)), (thrown) => thrown === error);
+  await init();
+});
