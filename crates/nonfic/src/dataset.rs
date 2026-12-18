@@ -67,6 +67,10 @@ pub struct Selection {
 
 impl<'a> Dataset<'a> {
     /// Creates a dataset from x values that are finite and strictly increasing.
+    ///
+    /// Repeated x values are rejected on purpose: a chart cannot draw two
+    /// values at one x, so crossings and ranges there would be ambiguous.
+    /// Merge repeated rows or nudge their x before calling this.
     pub fn new(x: &'a [f64]) -> Result<Self, Error> {
         if x.is_empty() {
             return Err(Error::EmptyInput);
@@ -315,7 +319,11 @@ impl SampleOptions {
     ///
     /// Each stretch keeps its x range and largest gap when both series share a
     /// linear y axis and are drawn with their declared [`Interpolation`]. Ties
-    /// for the largest gap keep the earliest row.
+    /// for the largest gap keep the earliest row. Gaps are `upper - lower`, so
+    /// values far enough apart to overflow `f64` tie.
+    ///
+    /// This only looks one way. To keep stretches where a series is below
+    /// another, swap the arguments. Call it twice for both directions.
     pub fn preserve_above(mut self, upper: SeriesId, lower: SeriesId) -> Self {
         self.above.push((upper, lower));
         self
