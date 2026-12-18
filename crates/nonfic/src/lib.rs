@@ -20,6 +20,19 @@
 //! assert_eq!(selection.indices, [0, 2, 3, 4, 6]);
 //! # Ok::<(), nonfic::Error>(())
 //! ```
+//!
+//! # Input and renderer contract
+//!
+//! - x is finite and strictly increasing. Repeated values are rejected.
+//! - Values are `f64`. NaN marks a missing value and infinity is rejected.
+//!   Convert sentinels such as `0` or `-1` to NaN before adding a series.
+//! - Each series declares how the chart draws it, [`Interpolation::Linear`] or
+//!   [`Interpolation::StepAfter`].
+//!
+//! The guarantees hold only when the renderer draws exactly that: it breaks
+//! lines at missing values, uses the declared interpolation, puts compared
+//! series on one linear y axis, draws only the selected rows and applies no
+//! further decimation.
 
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]

@@ -1,6 +1,7 @@
 [package]
 name = "nonfic"
 description = "Downsample synchronized time series for charts while preserving the relationships you specify."
+readme = "../../README.md"
 keywords = ["downsampling", "time-series", "charts", "decimation", "lttb"]
 categories = ["algorithms", "visualization"]
 version.workspace = true
