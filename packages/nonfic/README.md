@@ -2,9 +2,17 @@
 
 Downsample synchronized time series for charts while preserving the relationships you specify.
 
-> **Early development.** The API may change before 1.0.
+![Standard per-series downsampling (LTTB) inventing false line crossings compared with nonfic keeping both series truthful](https://raw.githubusercontent.com/Yugveer06/nonfic/main/assets/nonfic-banner.gif)
 
-Reducing each chart series on its own can make two lines cross that never did, or drop a brief event. nonfic picks one shared set of original row indices for all series, keeps the events you mark important, and tells you when the point budget is too small. You keep your own timestamps, payloads and renderer. It is a WebAssembly build of the [nonfic Rust crate](https://github.com/Yugveer06/nonfic).
+**[Try the interactive playground](https://yugveer.me/nonfic/)** | **[GitHub](https://github.com/Yugveer06/nonfic)** | **[crates.io](https://crates.io/crates/nonfic)**
+
+Reducing each chart series on its own can make two lines cross that never did, or drop a brief event. nonfic picks one shared set of original row indices for all series, keeps the events you mark important, and tells you when the point budget is too small. You keep your own timestamps, payloads, and renderer. It is a WebAssembly build of the [nonfic Rust crate](https://github.com/Yugveer06/nonfic).
+
+## Installation
+
+```sh
+npm install nonfic-js
+```
 
 ## Usage
 
