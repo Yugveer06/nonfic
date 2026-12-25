@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.0 - 2026-12-25
+
+- Output: Improved low-budget charts by spending leftover points on wide errors as well as tall peaks, so smaller curves are less often drawn flat. ([#26](https://github.com/Yugveer06/nonfic/pull/26))
+
 ## 0.1.1 - 2026-12-18
 
 - Breaking: Changed step-change preservation to require `preserve_changes` or participation in `preserve_above`. ([#4](https://github.com/Yugveer06/nonfic/pull/4))
