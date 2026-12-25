@@ -7,6 +7,8 @@ import { lttb } from "./lttb.ts";
 export interface Reduction {
   firstRows: ArrayLike<number>;
   secondRows: ArrayLike<number>;
+  /** How many original rows either line keeps. */
+  distinctRows: number;
   firstDrawn: Float64Array;
   secondDrawn: Float64Array;
   errors: ChartError[];
@@ -15,6 +17,8 @@ export interface Reduction {
 export interface Shared extends Reduction {
   indices: Uint32Array;
   reasons: Uint16Array;
+  /** How many rows the rules need, leaving the rest for shape. */
+  protectedRows: number;
 }
 
 export interface Rules {
@@ -34,6 +38,7 @@ function reduce(
   return {
     firstRows,
     secondRows,
+    distinctRows: new Set([...Array.from(firstRows), ...Array.from(secondRows)]).size,
     firstDrawn,
     secondDrawn,
     errors: [
@@ -58,14 +63,18 @@ export function reduceTogether(
   rules: Rules,
 ): Shared | { required: number } {
   try {
-    const { indices, reasons } = dataset.sample({
+    const {
+      indices,
+      reasons,
+      protected: protectedRows,
+    } = dataset.sample({
       above: rules.crossings ? [[0, 1]] : [],
       changes: rules.steps && scenario.second.interpolation === "stepAfter" ? [1] : [],
       extrema: rules.extremes ? [0] : [],
       maxPoints: budget,
       overflow: rules.expand ? "expand" : "error",
     });
-    return { ...reduce(scenario, indices, indices), indices, reasons };
+    return { ...reduce(scenario, indices, indices), indices, reasons, protectedRows };
   } catch (error) {
     if (isNonficError(error) && error.details.kind === "BudgetTooSmall") {
       return { required: error.details.required };

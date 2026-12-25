@@ -1,6 +1,6 @@
 import { Moon, Sun } from "lucide-react";
 import { Dataset } from "nonfic-js";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { type ChartError, ERROR_KINDS } from "./audit.ts";
 import { datasetInput, type Pull, pulled, SCENARIOS, type Scenario } from "./datasets.ts";
 import type { Picture, View } from "./draw.ts";
@@ -199,10 +199,11 @@ export function App() {
         </Folder>
 
         <Folder title="wrong">
-          <Results
-            lttb={{ points: picture.alone.firstRows.length, errors: picture.alone.errors }}
-            nonfic={"errors" in nonfic ? { points: nonfic.indices.length, errors: nonfic.errors } : undefined}
-          />
+          <Results lttb={picture.alone.errors} nonfic={"errors" in nonfic ? nonfic.errors : undefined} />
+        </Folder>
+
+        <Folder title="rows">
+          <Spending lttb={picture.alone.distinctRows} nonfic={nonfic} />
           {"required" in nonfic &&
             (nonfic.required <= original.budget.max ? (
               <PanelButton onClick={() => setBudget(nonfic.required)}>use {nonfic.required} points</PanelButton>
@@ -242,12 +243,7 @@ function Legend({ picture: { scenario, view } }: { picture: Picture }) {
   );
 }
 
-interface Result {
-  points: number;
-  errors: readonly ChartError[];
-}
-
-function Results({ lttb, nonfic }: { lttb: Result; nonfic: Result | undefined }) {
+function Comparison({ children }: { children: ReactNode }) {
   return (
     <table className="w-full table-fixed text-right tabular-nums">
       <thead className="text-muted-foreground">
@@ -257,26 +253,57 @@ function Results({ lttb, nonfic }: { lttb: Result; nonfic: Result | undefined })
           <th className="pr-2 font-normal">nonfic</th>
         </tr>
       </thead>
-      <tbody>
-        {ERROR_KINDS.map((kind) => (
-          <tr key={kind} className="h-5">
-            <th className="text-left font-normal text-muted-foreground">{kind}</th>
-            <Count kind={kind} result={lttb} />
-            <Count kind={kind} result={nonfic} />
-          </tr>
-        ))}
-        <tr className="h-5">
-          <th className="text-left font-normal text-muted-foreground">points</th>
-          <td className="pr-2">{lttb.points}</td>
-          <td className="pr-2">{nonfic?.points ?? "–"}</td>
-        </tr>
-      </tbody>
+      <tbody>{children}</tbody>
     </table>
   );
 }
 
-function Count({ kind, result }: { kind: ChartError["kind"]; result: Result | undefined }) {
-  const count = result?.errors.filter((error) => error.kind === kind).length;
+function ComparisonRow({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <tr className="h-5">
+      <th className="text-left font-normal text-muted-foreground">{label}</th>
+      {children}
+    </tr>
+  );
+}
+
+type Errors = readonly ChartError[];
+
+function Results({ lttb, nonfic }: { lttb: Errors; nonfic: Errors | undefined }) {
+  return (
+    <Comparison>
+      {ERROR_KINDS.map((kind) => (
+        <ComparisonRow key={kind} label={kind}>
+          <Count kind={kind} errors={lttb} />
+          <Count kind={kind} errors={nonfic} />
+        </ComparisonRow>
+      ))}
+    </Comparison>
+  );
+}
+
+function Spending({ lttb, nonfic }: { lttb: number; nonfic: Picture["together"] }) {
+  const kept = "errors" in nonfic ? nonfic : undefined;
+  const required = "errors" in nonfic ? nonfic.protectedRows : nonfic.required;
+  const spending = [
+    { label: "required", alone: undefined, together: required },
+    { label: "shape", alone: lttb, together: kept && kept.distinctRows - required },
+    { label: "total", alone: lttb, together: kept?.distinctRows },
+  ];
+  return (
+    <Comparison>
+      {spending.map(({ label, alone, together }) => (
+        <ComparisonRow key={label} label={label}>
+          <td className="pr-2">{alone ?? "–"}</td>
+          <td className="pr-2">{together ?? "–"}</td>
+        </ComparisonRow>
+      ))}
+    </Comparison>
+  );
+}
+
+function Count({ kind, errors }: { kind: ChartError["kind"]; errors: Errors | undefined }) {
+  const count = errors?.filter((error) => error.kind === kind).length;
   const color = !count ? "text-muted-foreground" : kind === "missed" ? "text-lost" : "text-invented";
   return <td className={`pr-2 ${color}`}>{count ?? "–"}</td>;
 }
