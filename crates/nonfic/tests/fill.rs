@@ -49,11 +49,11 @@ fn shares_buckets_across_all_series_without_dropping_any() {
 
     // max_points = 13 -> remaining = 11, bucket_count = 11 / 6 = 1:
     // fewer buckets rather than dropping series c. The five rows left over go
-    // to 12, 13, 8, 9 and 10, in that order.
+    // to 10, 11, 8, 9 and 12, in that order.
     let one_bucket = data.sample(&SampleOptions::new().max_points(13)).unwrap();
     assert_eq!(
         one_bucket.indices,
-        [0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 13, 14]
+        [0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 14]
     );
 }
 
@@ -164,7 +164,7 @@ fn budget_is_never_exceeded_and_zero_remaining_adds_nothing() {
         assert!(selection.indices.windows(2).all(|pair| pair[0] < pair[1]));
     }
 
-    // Empty interior buckets leave four rows over. They go to 5, 2, 6 and 4, in
+    // Empty interior buckets leave four rows over. They go to 5, 4, 6 and 2, in
     // that order.
     let sparse_x = [0.0, 1.0, 2.0, 3.0, 4.0, 97.0, 98.0, 99.0, 100.0];
     let sparse_y = [0.0, 10.0, 2.0, 3.0, 4.0, 5.0, 6.0, 20.0, 0.0];
@@ -307,21 +307,65 @@ fn distances_do_not_overflow() {
 }
 
 #[test]
-fn leftover_rows_stay_unspent_when_finding_them_takes_too_long() {
-    let mut x: Vec<f64> = (0..304).map(f64::from).collect();
-    let mut staircase = x.clone();
-    staircase[301..].copy_from_slice(&[299.5, 300.0, 300.0]);
-    x[303] = 1e6;
+fn a_wide_shallow_error_can_outrank_a_narrow_tall_one() {
+    let x: [f64; 13] = std::array::from_fn(|row| row as f64);
+    let options = SampleOptions::new().preserve_rows(&[1, 2, 4]).max_points(6);
 
+    // Row 3 is 0.4 of the range off and one from its neighbors: 0.16 * 1.
+    // Row 8 is four from its neighbors: 0.09 * 4 when 0.3 off, but only
+    // 0.0225 * 4 when 0.15 off.
+    for (shallow, expected) in [(3.0, [0, 1, 2, 4, 8, 12]), (1.5, [0, 1, 2, 3, 4, 12])] {
+        let mut values = [0.0; 13];
+        values[1] = 10.0;
+        values[3] = 4.0;
+        values[8] = shallow;
+        let mut data = Dataset::new(&x).unwrap();
+        data.add_series(&values, Linear).unwrap();
+        let selection = data.sample(&options).unwrap();
+        assert_eq!(selection.indices, expected, "row 8 at {shallow}");
+    }
+}
+
+#[test]
+fn equally_distant_rows_are_kept_from_the_middle_out() {
+    let x: [f64; 9] = std::array::from_fn(|row| row as f64);
+    let on_off = [0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0];
+    let mut data = Dataset::new(&x).unwrap();
+    data.add_series(&on_off, StepAfter).unwrap();
+
+    // Rows 2, 4 and 6 are all one away from the step held from row 1 to row 8.
+    let options = SampleOptions::new().preserve_rows(&[1]).max_points(4);
+    let selection = data.sample(&options).unwrap();
+    assert_eq!(selection.indices, [0, 1, 4, 8]);
+}
+
+#[test]
+fn stretches_too_wide_for_a_float_compare_fairly() {
+    let x = [-1.75, -1.7, -0.6, 0.5, 1.1, 1.7].map(|position| position * 1e308);
+    let mut data = Dataset::new(&x).unwrap();
+    data.add_series(&[0.0, 2.0, 0.0, 0.0, 1.0, 0.0], Linear)
+        .unwrap();
+
+    // Rows 2 and 4 are equally far off, but row 2 is 1.1e308 from its neighbors
+    // and row 4 only 0.6e308.
+    let options = SampleOptions::new().preserve_rows(&[1, 3]).max_points(5);
+    let selection = data.sample(&options).unwrap();
+    assert_eq!(selection.indices, [0, 1, 2, 3, 5]);
+}
+
+#[test]
+fn leftover_rows_stay_unspent_when_finding_them_takes_too_long() {
+    let x: Vec<f64> = (0..304).map(|row| 4.0_f64.powi(row)).collect();
+    let staircase: Vec<f64> = (0..304).map(f64::from).collect();
     let mut data = Dataset::new(&x).unwrap();
     data.add_series(&staircase, StepAfter).unwrap();
 
-    // All but the last row share a bucket, which keeps row 300. Each row added
-    // before it only shortens the stretch after row 0 by one, so 64 scans of 304
-    // rows allow 73 of them. Row 226 is already found by then, and the short
-    // stretch after row 300 still fits.
+    // The first bucket ends at row 299 and keeps it. Rows 302, 301 and 300 take
+    // scans of 4, 3 and 2 rows. Each row added before 299 only shortens the
+    // stretch after row 0 by one, so 64 scans of 304 rows allow 74 of them, down
+    // to row 225. Row 224 is already found by then.
     let selection = data.sample(&SampleOptions::new().max_points(250)).unwrap();
-    let expected: Vec<usize> = std::iter::once(0).chain(226..=303).collect();
+    let expected: Vec<usize> = std::iter::once(0).chain(224..=303).collect();
     assert_eq!(selection.indices, expected);
 }
 

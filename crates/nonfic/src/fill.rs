@@ -64,14 +64,14 @@ pub(crate) fn fill_indices(
         .filter(|&row| states[row - window.lo] != RowState::Unkept)
         .collect();
     if remaining > 0 {
-        add_furthest_rows(x, series, window, &mut rows, remaining);
+        add_worst_rows(x, series, window, &mut rows, remaining);
     }
     rows
 }
 
-/// Spends up to `remaining` rows where the lines drawn through `rows` are
-/// furthest from the data.
-fn add_furthest_rows(
+/// Spends up to `remaining` rows on the worst row of each stretch between
+/// `rows`, highest score first.
+fn add_worst_rows(
     x: &[f64],
     series: &[Series<'_>],
     window: Window,
@@ -84,11 +84,11 @@ fn add_furthest_rows(
         .collect();
     let mut stretches: BinaryHeap<Stretch> = rows
         .windows(2)
-        .filter_map(|ends| furthest_row(x, &series, ends[0], ends[1]))
+        .filter_map(|ends| worst_row(x, &series, ends[0], ends[1]))
         .collect();
     let mut scannable_rows = MAX_SCANS * (window.after_in - window.first_in) as u64;
     while let Some(Stretch {
-        furthest: Reverse(row),
+        worst: Reverse(row),
         start,
         end,
         ..
@@ -104,19 +104,19 @@ fn add_furthest_rows(
             continue;
         };
         scannable_rows = left;
-        stretches.extend(furthest_row(x, &series, start, row));
-        stretches.extend(furthest_row(x, &series, row, end));
+        stretches.extend(worst_row(x, &series, start, row));
+        stretches.extend(worst_row(x, &series, row, end));
     }
     rows.sort_unstable();
 }
 
-/// The rows between two kept rows, ordered by distance and then by the earliest
-/// furthest row.
+/// The rows between two kept rows, ordered by score and then by the earliest
+/// worst row.
 #[derive(PartialEq, Eq, PartialOrd, Ord)]
 struct Stretch {
     /// Positive floats sort like their bits.
-    distance_bits: u64,
-    furthest: Reverse<usize>,
+    score_bits: u64,
+    worst: Reverse<usize>,
     start: usize,
     end: usize,
 }
@@ -147,71 +147,56 @@ impl<'a> ScaledSeries<'a> {
     }
 }
 
-/// The row between `start` and `end` whose value is furthest from a drawn line,
-/// relative to its series' spread. Returns nothing if all are exact.
-fn furthest_row(
-    x: &[f64],
-    series: &[ScaledSeries<'_>],
-    start: usize,
-    end: usize,
-) -> Option<Stretch> {
+/// The row between `start` and `end` with the highest score, or nothing if the
+/// lines drawn between them are exact.
+///
+/// A score is the square of the distance to the drawn line, relative to its
+/// series' spread, times the x distance to the nearer of the two kept rows.
+/// Without that x distance, small peaks get no rows until large ones are exact.
+fn worst_row(x: &[f64], series: &[ScaledSeries<'_>], start: usize, end: usize) -> Option<Stretch> {
     let between = start + 1..end;
     if between.is_empty() {
         return None;
     }
     let x_scale = finite_scale(x[start], x[end]);
     let first_x = x[start] * x_scale;
-    let width = x[end] * x_scale - first_x;
-    let mut furthest = (0.0, Reverse(end));
+    let last_x = x[end] * x_scale;
+    let width = last_x - first_x;
+    // Makes scores comparable between stretches with different scales.
+    let weight = 0.5 / x_scale;
+    let mut worst = (0.0, Reverse(end));
     for series in series {
         let first = series.values[start] * series.scale;
-        let values = series.values[between.clone()]
-            .iter()
-            .map(|value| value * series.scale);
-        let (distance, offset) = match series.interpolation {
-            Interpolation::StepAfter => largest(values.map(|value| value - first)),
+        let (rise, rounding) = match series.interpolation {
+            Interpolation::StepAfter => (0.0, 0.0),
             Interpolation::Linear => {
                 let rise = series.values[end] * series.scale - first;
                 // Rounding moves a straight line by up to twice `EPSILON`.
-                let rounding = 4.0 * f64::EPSILON * rise.abs();
-                largest(values.zip(&x[between.clone()]).map(|(value, &x)| {
-                    let difference = value - (first + rise * ((x * x_scale - first_x) / width));
-                    if difference.abs() > rounding {
-                        difference
-                    } else {
-                        0.0
-                    }
-                }))
+                (rise, 4.0 * f64::EPSILON * rise.abs())
             }
         };
-        if distance == 0.0 {
-            continue;
-        }
-        // The division can underflow to zero, which would mean an exact line.
-        let relative = (distance / series.spread).max(f64::from_bits(1));
-        let candidate = (relative, Reverse(between.start + offset));
-        if candidate > furthest {
-            furthest = candidate;
+        for row in between.clone() {
+            let from_start = x[row] * x_scale - first_x;
+            let drawn = first + rise * (from_start / width);
+            let distance = (series.values[row] * series.scale - drawn).abs();
+            if distance > rounding {
+                let relative = distance / series.spread;
+                let nearer = from_start.min(last_x - x[row] * x_scale);
+                // Underflow to zero would mean an exact line.
+                let score = (relative * relative * (nearer * weight)).max(f64::from_bits(1));
+                if (score, Reverse(row)) > worst {
+                    worst = (score, Reverse(row));
+                }
+            }
         }
     }
-    let (distance, furthest) = furthest;
-    (distance > 0.0).then_some(Stretch {
-        distance_bits: distance.to_bits(),
-        furthest,
+    let (score, worst) = worst;
+    (score > 0.0).then_some(Stretch {
+        score_bits: score.to_bits(),
+        worst,
         start,
         end,
     })
-}
-
-/// The largest absolute difference and its first position.
-fn largest(differences: impl Iterator<Item = f64>) -> (f64, usize) {
-    let mut largest = (0.0, 0);
-    for (position, difference) in differences.enumerate() {
-        if difference.abs() > largest.0 {
-            largest = (difference.abs(), position);
-        }
-    }
-    largest
 }
 
 /// Halves values whose difference would overflow.
