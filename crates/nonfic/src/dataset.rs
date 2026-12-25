@@ -381,8 +381,10 @@ impl SampleOptions {
     /// take their minimum, then maximum, in the order they were added.
     ///
     /// Buckets where a series is flat take no rows for it. Rows left over go one
-    /// at a time to the row furthest from the drawn lines, relative to its
-    /// series' range, until every line is exact. Rows can also stay unspent when
+    /// at a time to where the lines are drawn worst, until every line is exact.
+    /// That weighs the distance from the drawn line, relative to its series'
+    /// range, against the x distance to the nearest kept row, so a wide shallow
+    /// error can outrank a narrow tall one. Rows can also stay unspent when
     /// finding them would take too long.
     ///
     /// Ties keep a protected row if there is one, otherwise the earliest row.

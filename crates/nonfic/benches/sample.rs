@@ -106,6 +106,20 @@ fn sample(criterion: &mut Criterion) {
     }
 }
 
+fn fill(criterion: &mut Criterion) {
+    let mut group = criterion.benchmark_group("fill/noisy");
+    for rows in SIZES {
+        let route = route(rows, Shape::Noisy);
+        let (data, _, _) = dataset(&route);
+        let options = SampleOptions::new().max_points(BUDGET);
+        group.throughput(Throughput::Elements(rows as u64));
+        group.bench_function(BenchmarkId::from_parameter(rows), |bench| {
+            bench.iter(|| black_box(data.sample(&options).unwrap()));
+        });
+    }
+    group.finish();
+}
+
 fn viewport(criterion: &mut Criterion) {
     let rows = 500_000;
     let route = route(rows, Shape::Noisy);
@@ -134,6 +148,6 @@ fn viewport(criterion: &mut Criterion) {
 criterion_group! {
     name = benches;
     config = Criterion::default().sample_size(20);
-    targets = construct, sample, viewport
+    targets = construct, sample, fill, viewport
 }
 criterion_main!(benches);

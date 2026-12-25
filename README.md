@@ -80,7 +80,7 @@ See [`packages/nonfic/README.md`](packages/nonfic/README.md) for full JS/TS opti
 - **`preserve_rows(rows)`:** specific row indices to keep whenever they fall inside the active range.
 - **`x_range(start, end)`:** zoom into `[start, end]`, keeping the rows inside plus the immediate neighbor outside each edge so lines enter and exit cleanly.
 
-**Point budget:** Set `max_points` (`maxPoints` in JS) to cap the returned rows, or omit it to return only the required rows. Shared rows count once and retain all reasons. If required rows exceed the budget, `Overflow::Error` (default) returns the minimum count needed, while `Overflow::Expand` keeps all of them and flags `budget_exceeded`. Spare budget fills the min and max of each series across equal-width x buckets (skipping flat buckets), then spends leftover points where the drawn lines are furthest from the data.
+**Point budget:** Set `max_points` (`maxPoints` in JS) to cap the returned rows, or omit it to return only the required rows. Shared rows count once and retain all reasons. If required rows exceed the budget, `Overflow::Error` (default) returns the minimum count needed, while `Overflow::Expand` keeps all of them and flags `budget_exceeded`. Spare budget fills the min and max of each series across equal-width x buckets (skipping flat buckets), then spends leftover points where the lines are drawn worst, favoring wide errors over narrow ones.
 
 ## Requirements for your data and chart
 
