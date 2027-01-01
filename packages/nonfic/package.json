@@ -42,7 +42,7 @@
     "test": "node --test test/node-entry.test.mjs test/browser-entry.test.mjs test/fetch-entry.test.mjs test/promise-entry.test.mjs test/install.test.mjs"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.11",
+    "@biomejs/biome": "2.6.12",
     "typescript": "7.1.2"
   }
 }
